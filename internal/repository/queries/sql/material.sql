@@ -44,9 +44,12 @@ SELECT
     p.is_final_product,
     p.units,
     p.class_id,
-    p.base_id
+    p.base_id,
+    c.name AS class_name,
+    c.parent_id AS class_parent_id
 FROM materials m
 JOIN products p ON p.id = m.material_id
+JOIN classes c ON p.class_id = c.id
 WHERE m.product_id = $1;
 
 -- name: GetProductsByMaterial :many
@@ -61,7 +64,8 @@ SELECT
     p.units,
     p.class_id,
     p.base_id,
-    c.name AS class_name
+    c.name AS class_name,
+    c.parent_id AS class_parent_id
 FROM materials m
 JOIN products p ON p.id = m.product_id
 JOIN classes c ON p.class_id = c.id

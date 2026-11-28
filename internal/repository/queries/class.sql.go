@@ -47,77 +47,123 @@ func (q *Queries) DeleteClass(ctx context.Context, id int64) (int64, error) {
 
 const getClassByID = `-- name: GetClassByID :one
 SELECT
-    id, 
-    name, 
-    parent_id,
-    numeric_parameter_ids,
-    enum_parameter_ids
-FROM classes
-WHERE id = $1
+    c.id, 
+    c.name, 
+    c.parent_id,
+    c.numeric_parameter_ids,
+    c.enum_parameter_ids,
+    p.name AS parent_name,
+    p.parent_id AS parent_parent_id
+FROM classes c
+LEFT JOIN classes p ON c.parent_id = p.id
+WHERE c.id = $1
 `
 
-func (q *Queries) GetClassByID(ctx context.Context, id int64) (Class, error) {
+type GetClassByIDRow struct {
+	ID                  int64
+	Name                string
+	ParentID            *int64
+	NumericParameterIds []int64
+	EnumParameterIds    []int64
+	ParentName          *string
+	ParentParentID      *int64
+}
+
+func (q *Queries) GetClassByID(ctx context.Context, id int64) (GetClassByIDRow, error) {
 	row := q.db.QueryRow(ctx, getClassByID, id)
-	var i Class
+	var i GetClassByIDRow
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
 		&i.ParentID,
 		&i.NumericParameterIds,
 		&i.EnumParameterIds,
+		&i.ParentName,
+		&i.ParentParentID,
 	)
 	return i, err
 }
 
 const getClassByName = `-- name: GetClassByName :one
 SELECT
-    id,
-    name,
-    parent_id,
-    numeric_parameter_ids,
-    enum_parameter_ids
-FROM classes
-WHERE name = $1
+    c.id,
+    c.name,
+    c.parent_id,
+    c.numeric_parameter_ids,
+    c.enum_parameter_ids,
+    p.name AS parent_name,
+    p.parent_id AS parent_parent_id
+FROM classes c
+LEFT JOIN classes p ON c.parent_id = p.id
+WHERE c.name = $1
 `
 
-func (q *Queries) GetClassByName(ctx context.Context, name string) (Class, error) {
+type GetClassByNameRow struct {
+	ID                  int64
+	Name                string
+	ParentID            *int64
+	NumericParameterIds []int64
+	EnumParameterIds    []int64
+	ParentName          *string
+	ParentParentID      *int64
+}
+
+func (q *Queries) GetClassByName(ctx context.Context, name string) (GetClassByNameRow, error) {
 	row := q.db.QueryRow(ctx, getClassByName, name)
-	var i Class
+	var i GetClassByNameRow
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
 		&i.ParentID,
 		&i.NumericParameterIds,
 		&i.EnumParameterIds,
+		&i.ParentName,
+		&i.ParentParentID,
 	)
 	return i, err
 }
 
 const getClasses = `-- name: GetClasses :many
 SELECT
-    id,
-    name,
-    parent_id,
-    numeric_parameter_ids,
-    enum_parameter_ids
-FROM classes
+    c.id,
+    c.name,
+    c.parent_id,
+    c.numeric_parameter_ids,
+    c.enum_parameter_ids,
+    p.name AS parent_name,
+    p.parent_id AS parent_parent_id
+FROM classes c
+LEFT JOIN classes p ON c.parent_id = p.id
+ORDER BY c.id
 `
 
-func (q *Queries) GetClasses(ctx context.Context) ([]Class, error) {
+type GetClassesRow struct {
+	ID                  int64
+	Name                string
+	ParentID            *int64
+	NumericParameterIds []int64
+	EnumParameterIds    []int64
+	ParentName          *string
+	ParentParentID      *int64
+}
+
+func (q *Queries) GetClasses(ctx context.Context) ([]GetClassesRow, error) {
 	rows, err := q.db.Query(ctx, getClasses)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []Class
+	var items []GetClassesRow
 	for rows.Next() {
-		var i Class
+		var i GetClassesRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
 			&i.ParentID,
 			&i.NumericParameterIds,
 			&i.EnumParameterIds,
+			&i.ParentName,
+			&i.ParentParentID,
 		); err != nil {
 			return nil, err
 		}

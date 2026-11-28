@@ -275,6 +275,9 @@ func (s *OperationService) loadOperationMaterials(ctx context.Context, productID
 
 func (s *OperationService) fillOperationMaterial(ctx context.Context, op *entities.Operation, materialsByProduct map[int64]map[int64]entities.Material) error {
 	productID := op.Materials.ProductID
+	if productID == 0 || op.Materials.MaterialID == 0 {
+		return nil
+	}
 	materials, loaded := materialsByProduct[productID]
 	if !loaded {
 		var err error
@@ -351,9 +354,28 @@ func (s *OperationService) GetProductTechCard(ctx context.Context, productID int
 	if math.IsNaN(total) || math.IsInf(total, 0) {
 		return nil, apperrors.Validation("calculated production cost is out of range", nil)
 	}
+	productShort := &entities.ProductShort{
+		ID:   product.ID,
+		Name: product.Name,
+		Class: &entities.ClassShort{
+			ID:       product.ProdClass.ID,
+			Name:     product.ProdClass.Name,
+			ParentID: product.ProdClass.ParentID,
+		},
+		Unit:           product.Unit,
+		Price:          product.Price,
+		IsPurchased:    product.IsPurchased,
+		IsFinalProduct: product.IsFinalProduct,
+	}
 	return &entities.ProductTechCard{
-		ProductID:     productID,
-		TotalCost:     total,
+		ProductID: productID,
+		Product:   productShort,
+		TotalCost: total,
+		CostBreakdown: entities.CostBreakdown{
+			MaterialsCost: materialCost,
+			LaborCost:     laborCost,
+			TotalCost:     total,
+		},
 		Operations:    operations,
 		MaterialNorms: norms,
 	}, nil

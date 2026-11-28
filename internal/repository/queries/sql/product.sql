@@ -40,9 +40,20 @@ SELECT
     c.name AS class_name,
     c.parent_id AS class_parent_id,
     c.numeric_parameter_ids AS class_num_params,
-    c.enum_parameter_ids AS class_enum_params
+    c.enum_parameter_ids AS class_enum_params,
+    bp.id AS base_product_id,
+    bp.name AS base_product_name,
+    bp.units AS base_product_units,
+    COALESCE(bp.price, 0)::double precision AS base_product_price,
+    bp.is_purchased AS base_product_is_purchased,
+    bp.is_final_product AS base_product_is_final_product,
+    bc.id AS base_class_id,
+    bc.name AS base_class_name,
+    bc.parent_id AS base_class_parent_id
 FROM products p
 JOIN classes c ON p.class_id = c.id
+LEFT JOIN products bp ON p.base_id = bp.id
+LEFT JOIN classes bc ON bp.class_id = bc.id
 WHERE p.id = $1;
  
 
@@ -60,9 +71,20 @@ SELECT
     c.name AS class_name,
     c.parent_id AS class_parent_id,
     c.numeric_parameter_ids AS class_num_params,
-    c.enum_parameter_ids AS class_enum_params
+    c.enum_parameter_ids AS class_enum_params,
+    bp.id AS base_product_id,
+    bp.name AS base_product_name,
+    bp.units AS base_product_units,
+    COALESCE(bp.price, 0)::double precision AS base_product_price,
+    bp.is_purchased AS base_product_is_purchased,
+    bp.is_final_product AS base_product_is_final_product,
+    bc.id AS base_class_id,
+    bc.name AS base_class_name,
+    bc.parent_id AS base_class_parent_id
 FROM products p
 JOIN classes c ON p.class_id = c.id
+LEFT JOIN products bp ON p.base_id = bp.id
+LEFT JOIN classes bc ON bp.class_id = bc.id
 ORDER BY p.id
 LIMIT $1
 OFFSET $2;
@@ -108,9 +130,20 @@ SELECT
     c.name AS class_name,
     c.parent_id AS class_parent_id,
     c.numeric_parameter_ids AS class_num_params,
-    c.enum_parameter_ids AS class_enum_params
+    c.enum_parameter_ids AS class_enum_params,
+    bp.id AS base_product_id,
+    bp.name AS base_product_name,
+    bp.units AS base_product_units,
+    COALESCE(bp.price, 0)::double precision AS base_product_price,
+    bp.is_purchased AS base_product_is_purchased,
+    bp.is_final_product AS base_product_is_final_product,
+    bc.id AS base_class_id,
+    bc.name AS base_class_name,
+    bc.parent_id AS base_class_parent_id
 FROM products p
 JOIN classes c ON p.class_id = c.id
+LEFT JOIN products bp ON p.base_id = bp.id
+LEFT JOIN classes bc ON bp.class_id = bc.id
 WHERE p.class_id = sqlc.arg(class_id)
 ORDER BY p.id
 LIMIT sqlc.arg(limit_count) OFFSET sqlc.arg(offset_count);

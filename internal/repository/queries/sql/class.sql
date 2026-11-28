@@ -1,11 +1,15 @@
 -- name: GetClasses :many
 SELECT
-    id,
-    name,
-    parent_id,
-    numeric_parameter_ids,
-    enum_parameter_ids
-FROM classes;
+    c.id,
+    c.name,
+    c.parent_id,
+    c.numeric_parameter_ids,
+    c.enum_parameter_ids,
+    p.name AS parent_name,
+    p.parent_id AS parent_parent_id
+FROM classes c
+LEFT JOIN classes p ON c.parent_id = p.id
+ORDER BY c.id;
 
 -- name: InsertClass :one
 INSERT INTO classes(
@@ -21,13 +25,16 @@ INSERT INTO classes(
 
 -- name: GetClassByID :one
 SELECT
-    id, 
-    name, 
-    parent_id,
-    numeric_parameter_ids,
-    enum_parameter_ids
-FROM classes
-WHERE id = $1;
+    c.id, 
+    c.name, 
+    c.parent_id,
+    c.numeric_parameter_ids,
+    c.enum_parameter_ids,
+    p.name AS parent_name,
+    p.parent_id AS parent_parent_id
+FROM classes c
+LEFT JOIN classes p ON c.parent_id = p.id
+WHERE c.id = $1;
 
 -- name: UpdateClass :one
 UPDATE classes
@@ -48,13 +55,16 @@ WHERE id = $1;
 
 -- name: GetClassByName :one
 SELECT
-    id,
-    name,
-    parent_id,
-    numeric_parameter_ids,
-    enum_parameter_ids
-FROM classes
-WHERE name = $1;
+    c.id,
+    c.name,
+    c.parent_id,
+    c.numeric_parameter_ids,
+    c.enum_parameter_ids,
+    p.name AS parent_name,
+    p.parent_id AS parent_parent_id
+FROM classes c
+LEFT JOIN classes p ON c.parent_id = p.id
+WHERE c.name = $1;
 
 -- name: ClassMoveCreatesCycle :one
 WITH RECURSIVE ancestors(id, parent_id) AS (

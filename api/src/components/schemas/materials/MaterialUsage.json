@@ -1,0 +1,23 @@
+{
+  "type": "object",
+  "required": [
+    "product",
+    "material_amount",
+    "base"
+  ],
+  "properties": {
+    "product": {
+      "$ref": "#/components/schemas/ProductShort"
+    },
+    "material_amount": {
+      "type": "number",
+      "format": "double",
+      "example": 12.5,
+      "description": "Количество материала, входящее в изделие"
+    },
+    "base": {
+      "type": "boolean",
+      "example": false
+    }
+  }
+}

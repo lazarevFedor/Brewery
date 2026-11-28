@@ -17,6 +17,31 @@ func (repo *Repository) productFromRow(row queries.GetProductByIDRow) entities.P
 	if row.Units != nil {
 		product.Unit = *row.Units
 	}
+	if row.BaseProductID != nil {
+		base := &entities.ProductShort{
+			ID:             *row.BaseProductID,
+			Price:          row.BaseProductPrice,
+			IsPurchased:    row.BaseProductIsPurchased.Bool,
+			IsFinalProduct: row.BaseProductIsFinalProduct.Bool,
+		}
+		if row.BaseProductName != nil {
+			base.Name = *row.BaseProductName
+		}
+		if row.BaseProductUnits != nil {
+			base.Unit = *row.BaseProductUnits
+		}
+		if row.BaseClassID != nil {
+			classShort := &entities.ClassShort{
+				ID:       *row.BaseClassID,
+				ParentID: row.BaseClassParentID,
+			}
+			if row.BaseClassName != nil {
+				classShort.Name = *row.BaseClassName
+			}
+			base.Class = classShort
+		}
+		product.BaseProduct = base
+	}
 	return product
 }
 

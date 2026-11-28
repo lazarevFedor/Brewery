@@ -119,6 +119,13 @@ func (repo *Repository) GetMaterialsByProduct(ctx context.Context, productID int
 		return nil, fmt.Errorf("GetMaterialsByProductID: %w", err)
 	}
 	matProducts := mapper.FromGetByProduct(dbMaterials)
+	for i, row := range dbMaterials {
+		matProducts[i].ProdClass = entities.Class{
+			ID:       row.ClassID,
+			Name:     row.ClassName,
+			ParentID: row.ClassParentID,
+		}
+	}
 	return matProducts, nil
 }
 
@@ -135,5 +142,8 @@ func (repo *Repository) GetProductsByMaterial(ctx context.Context, materialID in
 		return nil, fmt.Errorf("GetProductsByMaterial: %w", err)
 	}
 	matProducts := mapper.FromGetByMaterial(dbMatProducts)
+	for i, row := range dbMatProducts {
+		matProducts[i].ProdClass.ParentID = row.ClassParentID
+	}
 	return matProducts, nil
 }

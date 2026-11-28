@@ -77,8 +77,7 @@ func newMaterialResponse(m entities.Material) materialResponse {
 
 // materialTreeNodeResponse - узел дерева состава (схема MaterialTreeNode в swagger).
 type materialTreeNodeResponse struct {
-	MaterialID     int64                      `json:"material_id"`
-	Name           string                     `json:"name"`
+	Material       productShortResponse       `json:"material"`
 	MaterialAmount float32                    `json:"material_amount"`
 	Base           bool                       `json:"base"`
 	Materials      []materialTreeNodeResponse `json:"materials"`
@@ -87,9 +86,10 @@ type materialTreeNodeResponse struct {
 func newMaterialTreeResponse(items []entities.MaterialProduct) []materialTreeNodeResponse {
 	resp := make([]materialTreeNodeResponse, 0, len(items))
 	for _, m := range items {
+		p := m.Product
+		p.ID = materialIDOf(m)
 		resp = append(resp, materialTreeNodeResponse{
-			MaterialID:     materialIDOf(m),
-			Name:           m.Name,
+			Material:       newProductShortFromProduct(p),
 			MaterialAmount: m.MaterialAmount,
 			Base:           m.Base,
 			Materials:      newMaterialTreeResponse(m.Materials),
@@ -111,10 +111,28 @@ func materialIDOf(m entities.MaterialProduct) int64 {
 
 // materialNormResponse - норма расхода материала (схема MaterialNorm в swagger).
 type materialNormResponse struct {
-	MaterialID  int64   `json:"material_id"`
-	Name        string  `json:"name"`
-	TotalAmount float32 `json:"total_amount"`
-	Base        bool    `json:"base"`
+	Material    productShortResponse `json:"material"`
+	TotalAmount float32              `json:"total_amount"`
+	TotalCost   float64              `json:"total_cost"`
+	Base        bool                 `json:"base"`
+}
+
+func newMaterialNormResponse(n entities.MaterialProduct) materialNormResponse {
+	p := n.Product
+	p.ID = materialIDOf(n)
+	return materialNormResponse{
+		Material:    newProductShortFromProduct(p),
+		TotalAmount: n.MaterialAmount,
+		TotalCost:   float64(n.MaterialAmount) * n.Price,
+		Base:        n.Base,
+	}
+}
+
+// materialUsageResponse - использование материала в изделии (GET /materials/{material_id}/products).
+type materialUsageResponse struct {
+	Product        productShortResponse `json:"product"`
+	MaterialAmount float32              `json:"material_amount"`
+	Base           bool                 `json:"base"`
 }
 
 // materialCreateRequest - тело POST /products/{id}/materials (схема MaterialCreate).
@@ -323,12 +341,7 @@ func (h *materialHandlers) CalculateMaterialNorms(c *gin.Context) {
 
 	resp := make([]materialNormResponse, 0, len(norms))
 	for _, n := range norms {
-		resp = append(resp, materialNormResponse{
-			MaterialID:  materialIDOf(n),
-			Name:        n.Name,
-			TotalAmount: n.MaterialAmount,
-			Base:        n.Base,
-		})
+		resp = append(resp, newMaterialNormResponse(n))
 	}
 
 	c.JSON(http.StatusOK, resp)
@@ -364,12 +377,16 @@ func (h *materialHandlers) ListProductsByMaterial(c *gin.Context) {
 		return
 	}
 
-	products := make([]productResponse, 0, len(usages))
+	resp := make([]materialUsageResponse, 0, len(usages))
 	for _, u := range usages {
-		products = append(products, newProductResponse(u.Product))
+		resp = append(resp, materialUsageResponse{
+			Product:        newProductShortFromProduct(u.Product),
+			MaterialAmount: u.MaterialAmount,
+			Base:           u.Base,
+		})
 	}
 
-	c.JSON(http.StatusOK, products)
+	c.JSON(http.StatusOK, resp)
 }
 
 // getMaterialPath разбирает id изделия и material_id из пути.

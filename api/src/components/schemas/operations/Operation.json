@@ -3,8 +3,8 @@
   "required": [
     "id",
     "name",
-    "operation_class_id",
-    "profession_id",
+    "operation_class",
+    "profession",
     "equipment",
     "materials",
     "parameters"
@@ -25,23 +25,40 @@
       "description": "Описание технологической операции",
       "example": "Варка охмеленного сусла при температуре 100°C"
     },
-    "operation_class_id": {
-      "type": "integer",
-      "format": "int64",
-      "minimum": 1,
-      "description": "ID класса технологической операции",
-      "example": 3
+    "operation_class": {
+      "$ref": "#/components/schemas/ClassShort"
     },
-    "profession_id": {
-      "type": "integer",
-      "description": "Идентификатор профессии работника, имеющего права для выполнения операции",
-      "example": 1
+    "profession": {
+      "$ref": "#/components/schemas/Profession"
     },
     "equipment": {
       "$ref": "#/components/schemas/EquipmentShort"
     },
     "materials": {
-      "$ref": "#/components/schemas/OperationMaterial"
+      "type": "object",
+      "required": [
+        "input_material",
+        "output_product",
+        "material_amount",
+        "base"
+      ],
+      "properties": {
+        "input_material": {
+          "$ref": "#/components/schemas/ProductShort"
+        },
+        "output_product": {
+          "$ref": "#/components/schemas/ProductShort"
+        },
+        "material_amount": {
+          "type": "number",
+          "format": "double",
+          "description": "Количество материала на одно изделие"
+        },
+        "base": {
+          "type": "boolean",
+          "description": "Флаг базового материала"
+        }
+      }
     },
     "step_number": {
       "type": "integer",
@@ -57,7 +74,7 @@
     },
     "parameters": {
       "type": "object",
-      "description": "Значения параметров по field_name из класса операции. Значение перечисления должно принадлежать параметру. Числовое значение должно входить в диапазон параметра и помещаться в NUMERIC(8, 3).",
+      "description": "Значения параметров по field_name из класса операции.",
       "additionalProperties": {
         "oneOf": [
           {
@@ -67,32 +84,7 @@
             "type": "number"
           }
         ]
-      },
-      "example": {
-        "duration_minutes": 90,
-        "temperature_celsius": 100
       }
-    }
-  },
-  "example": {
-    "id": 1,
-    "name": "Варка сусла",
-    "description": "Варка охмеленного сусла при температуре 100°C",
-    "operation_class_id": 3,
-    "profession_id": 1,
-    "step_number": 1,
-    "equipment": {
-      "name": "Сусловарочный котел ВК-500",
-      "work_center": "Холодный цех"
-    },
-    "materials": {
-      "material_id": 1,
-      "product_id": 2
-    },
-    "labor_cost": 2.5,
-    "parameters": {
-      "duration_minutes": 90,
-      "temperature_celsius": 100
     }
   }
 }

@@ -50,6 +50,22 @@ func (c *ClassService) ensureRepo() error {
 	return nil
 }
 
+func (c *ClassService) enrichClass(ctx context.Context, class *entities.Class) error {
+	if class == nil || c.parametersRepo == nil {
+		return nil
+	}
+	if len(class.RangeParamIDs) == 0 && len(class.EnumParamIDs) == 0 {
+		return nil
+	}
+	rangeParams, enumParams, err := c.parametersRepo.GetParameters(ctx, class.ID, entities.MissingType)
+	if err != nil {
+		return fmt.Errorf("failed to get parameters for class %d: %w", class.ID, err)
+	}
+	class.RangeParameters = rangeParams
+	class.EnumParameters = enumParams
+	return nil
+}
+
 func (c *ClassService) GetAllClasses(ctx context.Context) ([]entities.Class, error) {
 	if err := c.ensureRepo(); err != nil {
 		return nil, err
@@ -61,6 +77,11 @@ func (c *ClassService) GetAllClasses(ctx context.Context) ([]entities.Class, err
 	classes, err := c.repo.GetClasses(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get classes: %w", err)
+	}
+	for i := range classes {
+		if err := c.enrichClass(ctx, &classes[i]); err != nil {
+			return nil, err
+		}
 	}
 
 	return classes, nil
@@ -100,6 +121,9 @@ func (c *ClassService) CreateClass(ctx context.Context, class *entities.Class) (
 	if err != nil {
 		return nil, fmt.Errorf("failed to create class: %w", err)
 	}
+	if err := c.enrichClass(ctx, class); err != nil {
+		return nil, err
+	}
 
 	return class, nil
 }
@@ -122,6 +146,9 @@ func (c *ClassService) GetClassByID(ctx context.Context, id int64) (*entities.Cl
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to get class: %w", err)
+	}
+	if err := c.enrichClass(ctx, class); err != nil {
+		return nil, err
 	}
 
 	return class, nil
@@ -151,6 +178,9 @@ func (c *ClassService) UpdateClass(ctx context.Context, id int64, updates map[st
 	class, err = c.repo.UpdateClass(ctx, id, *class)
 	if err != nil {
 		return nil, fmt.Errorf("failed to update class: %w", err)
+	}
+	if err := c.enrichClass(ctx, class); err != nil {
+		return nil, err
 	}
 
 	return class, nil
@@ -224,6 +254,9 @@ func (c *ClassService) GetChildClasses(ctx context.Context, id int64) ([]entitie
 			parentExists = true
 		}
 		if class.ParentID != nil && *class.ParentID == id {
+			if err := c.enrichClass(ctx, &class); err != nil {
+				return nil, err
+			}
 			children = append(children, class)
 		}
 	}

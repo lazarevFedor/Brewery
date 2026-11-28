@@ -69,7 +69,7 @@
             "schema": {
               "type": "array",
               "items": {
-                "$ref": "#/components/schemas/EnumValue"
+                "$ref": "#/components/schemas/EnumValueRead"
               }
             }
           }
