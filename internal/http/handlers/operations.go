@@ -54,11 +54,11 @@ type OperationHandlers interface {
 	GetProductTechCard(c *gin.Context)
 }
 
-// productShortResponse - краткое представление продукта.
-type productShortResponse struct {
-	ID             int64  `json:"id"`
-	Name           string `json:"name"`
-	IsFinalProduct bool   `json:"is_final_product,omitempty"`
+// professionShortResponse - краткое представление профессии.
+type professionShortResponse struct {
+	ID         int64    `json:"id"`
+	Name       string   `json:"name"`
+	HourSalary *float64 `json:"hour_salary,omitempty"`
 }
 
 // equipmentShortResponse - краткое представление оборудования.
@@ -73,25 +73,40 @@ type equipmentRequest struct {
 	WorkCenter string `json:"work_center"`
 }
 
+// operationMaterialResponse - представление материала в ответе операции.
+type operationMaterialResponse struct {
+	InputMaterial  productShortResponse `json:"input_material"`
+	OutputProduct  productShortResponse `json:"output_product"`
+	MaterialAmount float32              `json:"material_amount"`
+	Base           bool                 `json:"base"`
+}
+
 // operationResponse - представление операции в API.
 type operationResponse struct {
-	ID           int64                  `json:"id"`
-	Name         string                 `json:"name"`
-	Description  string                 `json:"description,omitempty"`
-	ClassID      int64                  `json:"operation_class_id"`
-	ProfessionID int64                  `json:"profession_id"`
-	StepNumber   int32                  `json:"step_number,omitempty"`
-	LaborCost    float64                `json:"labor_cost"`
-	Parameters   map[string]any         `json:"parameters"`
-	Equipment    equipmentShortResponse `json:"equipment"`
-	Materials    materialResponse       `json:"materials"`
+	ID             int64                     `json:"id"`
+	Name           string                    `json:"name"`
+	Description    string                    `json:"description,omitempty"`
+	OperationClass classShortResponse        `json:"operation_class"`
+	Profession     professionShortResponse   `json:"profession"`
+	StepNumber     int32                     `json:"step_number,omitempty"`
+	LaborCost      float64                   `json:"labor_cost"`
+	Parameters     map[string]any            `json:"parameters"`
+	Equipment      equipmentShortResponse    `json:"equipment"`
+	Materials      operationMaterialResponse `json:"materials"`
+}
+
+// costBreakdownResponse - разбивка себестоимости в техкарте.
+type costBreakdownResponse struct {
+	MaterialsCost float64 `json:"materials_cost"`
+	LaborCost     float64 `json:"labor_cost"`
+	TotalCost     float64 `json:"total_cost"`
 }
 
 // productTechCardResponse - технологическая карта продукта.
 type productTechCardResponse struct {
-	ProductID     int64                  `json:"product_id"`
-	Product       *productShortResponse  `json:"product,omitempty"`
+	Product       *productShortResponse  `json:"product"`
 	TotalCost     float64                `json:"total_cost"`
+	CostBreakdown costBreakdownResponse  `json:"cost_breakdown"`
 	Operations    []operationResponse    `json:"operations"`
 	MaterialNorms []materialNormResponse `json:"material_norms"`
 }
@@ -118,22 +133,43 @@ type operationCreateRequest struct {
 }
 
 func newOperationResponse(op entities.Operation) operationResponse {
+	opClass := op.OperationClass
+	if opClass.ID == 0 {
+		opClass.ID = op.ClassID
+	}
+	prof := op.Profession
+	if prof.ID == 0 {
+		prof.ID = op.ProfessionID
+	}
+	inMat := op.InputMaterial
+	if inMat.ID == 0 {
+		inMat.ID = op.Materials.MaterialID
+	}
+	outProd := op.OutputProduct
+	if outProd.ID == 0 {
+		outProd.ID = op.Materials.ProductID
+	}
+
 	resp := operationResponse{
-		ID:           op.ID,
-		Name:         op.Name,
-		Description:  op.Description,
-		ClassID:      op.ClassID,
-		ProfessionID: op.ProfessionID,
-		StepNumber:   op.StepNumber,
-		LaborCost:    op.LaborCost,
-		Parameters:   op.Parameters,
+		ID:             op.ID,
+		Name:           op.Name,
+		Description:    op.Description,
+		OperationClass: newClassShortResponse(opClass),
+		Profession: professionShortResponse{
+			ID:         prof.ID,
+			Name:       prof.Name,
+			HourSalary: prof.HourSalary,
+		},
+		StepNumber: op.StepNumber,
+		LaborCost:  op.LaborCost,
+		Parameters: op.Parameters,
 		Equipment: equipmentShortResponse{
 			Name:       op.Equipment.Name,
 			WorkCenter: op.Equipment.WorkCenter,
 		},
-		Materials: materialResponse{
-			MaterialID:     op.Materials.MaterialID,
-			ProductID:      op.Materials.ProductID,
+		Materials: operationMaterialResponse{
+			InputMaterial:  newProductShortResponse(inMat),
+			OutputProduct:  newProductShortResponse(outProd),
 			MaterialAmount: op.Materials.MaterialAmount,
 			Base:           op.Materials.Base,
 		},
@@ -161,22 +197,28 @@ func newProductTechCardResponse(tc entities.ProductTechCard) productTechCardResp
 
 	norms := make([]materialNormResponse, 0, len(tc.MaterialNorms))
 	for _, m := range tc.MaterialNorms {
-		norms = append(norms, materialNormResponse{
-			MaterialID:  m.MaterialID,
-			Name:        m.Name,
-			TotalAmount: m.MaterialAmount,
-			Base:        m.Base,
-		})
+		norms = append(norms, newMaterialNormResponse(m))
 	}
 
-	resp := productTechCardResponse{
-		ProductID:     tc.ProductID,
-		TotalCost:     tc.TotalCost,
+	var product *productShortResponse
+	if tc.Product != nil {
+		p := newProductShortResponse(*tc.Product)
+		product = &p
+	} else if tc.ProductID != 0 {
+		product = &productShortResponse{ID: tc.ProductID}
+	}
+
+	return productTechCardResponse{
+		Product:   product,
+		TotalCost: tc.TotalCost,
+		CostBreakdown: costBreakdownResponse{
+			MaterialsCost: tc.CostBreakdown.MaterialsCost,
+			LaborCost:     tc.CostBreakdown.LaborCost,
+			TotalCost:     tc.CostBreakdown.TotalCost,
+		},
 		Operations:    ops,
 		MaterialNorms: norms,
 	}
-
-	return resp
 }
 
 type operationHandlers struct {

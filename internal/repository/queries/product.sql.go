@@ -38,9 +38,20 @@ SELECT
     c.name AS class_name,
     c.parent_id AS class_parent_id,
     c.numeric_parameter_ids AS class_num_params,
-    c.enum_parameter_ids AS class_enum_params
+    c.enum_parameter_ids AS class_enum_params,
+    bp.id AS base_product_id,
+    bp.name AS base_product_name,
+    bp.units AS base_product_units,
+    COALESCE(bp.price, 0)::double precision AS base_product_price,
+    bp.is_purchased AS base_product_is_purchased,
+    bp.is_final_product AS base_product_is_final_product,
+    bc.id AS base_class_id,
+    bc.name AS base_class_name,
+    bc.parent_id AS base_class_parent_id
 FROM products p
 JOIN classes c ON p.class_id = c.id
+LEFT JOIN products bp ON p.base_id = bp.id
+LEFT JOIN classes bc ON bp.class_id = bc.id
 WHERE p.class_id = $1
 ORDER BY p.id
 LIMIT $3 OFFSET $2
@@ -53,19 +64,28 @@ type GetProductByClassIDParams struct {
 }
 
 type GetProductByClassIDRow struct {
-	ID              int64
-	Name            string
-	Amount          *float32
-	Units           *string
-	BaseID          *int64
-	Price           float64
-	IsPurchased     bool
-	IsFinalProduct  bool
-	ClassID         int64
-	ClassName       string
-	ClassParentID   *int64
-	ClassNumParams  []int64
-	ClassEnumParams []int64
+	ID                        int64
+	Name                      string
+	Amount                    *float32
+	Units                     *string
+	BaseID                    *int64
+	Price                     float64
+	IsPurchased               bool
+	IsFinalProduct            bool
+	ClassID                   int64
+	ClassName                 string
+	ClassParentID             *int64
+	ClassNumParams            []int64
+	ClassEnumParams           []int64
+	BaseProductID             *int64
+	BaseProductName           *string
+	BaseProductUnits          *string
+	BaseProductPrice          float64
+	BaseProductIsPurchased    pgtype.Bool
+	BaseProductIsFinalProduct pgtype.Bool
+	BaseClassID               *int64
+	BaseClassName             *string
+	BaseClassParentID         *int64
 }
 
 func (q *Queries) GetProductByClassID(ctx context.Context, arg GetProductByClassIDParams) ([]GetProductByClassIDRow, error) {
@@ -91,6 +111,15 @@ func (q *Queries) GetProductByClassID(ctx context.Context, arg GetProductByClass
 			&i.ClassParentID,
 			&i.ClassNumParams,
 			&i.ClassEnumParams,
+			&i.BaseProductID,
+			&i.BaseProductName,
+			&i.BaseProductUnits,
+			&i.BaseProductPrice,
+			&i.BaseProductIsPurchased,
+			&i.BaseProductIsFinalProduct,
+			&i.BaseClassID,
+			&i.BaseClassName,
+			&i.BaseClassParentID,
 		); err != nil {
 			return nil, err
 		}
@@ -116,26 +145,46 @@ SELECT
     c.name AS class_name,
     c.parent_id AS class_parent_id,
     c.numeric_parameter_ids AS class_num_params,
-    c.enum_parameter_ids AS class_enum_params
+    c.enum_parameter_ids AS class_enum_params,
+    bp.id AS base_product_id,
+    bp.name AS base_product_name,
+    bp.units AS base_product_units,
+    COALESCE(bp.price, 0)::double precision AS base_product_price,
+    bp.is_purchased AS base_product_is_purchased,
+    bp.is_final_product AS base_product_is_final_product,
+    bc.id AS base_class_id,
+    bc.name AS base_class_name,
+    bc.parent_id AS base_class_parent_id
 FROM products p
 JOIN classes c ON p.class_id = c.id
+LEFT JOIN products bp ON p.base_id = bp.id
+LEFT JOIN classes bc ON bp.class_id = bc.id
 WHERE p.id = $1
 `
 
 type GetProductByIDRow struct {
-	ID              int64
-	Name            string
-	Amount          *float32
-	Units           *string
-	BaseID          *int64
-	Price           float64
-	IsPurchased     bool
-	IsFinalProduct  bool
-	ClassID         int64
-	ClassName       string
-	ClassParentID   *int64
-	ClassNumParams  []int64
-	ClassEnumParams []int64
+	ID                        int64
+	Name                      string
+	Amount                    *float32
+	Units                     *string
+	BaseID                    *int64
+	Price                     float64
+	IsPurchased               bool
+	IsFinalProduct            bool
+	ClassID                   int64
+	ClassName                 string
+	ClassParentID             *int64
+	ClassNumParams            []int64
+	ClassEnumParams           []int64
+	BaseProductID             *int64
+	BaseProductName           *string
+	BaseProductUnits          *string
+	BaseProductPrice          float64
+	BaseProductIsPurchased    pgtype.Bool
+	BaseProductIsFinalProduct pgtype.Bool
+	BaseClassID               *int64
+	BaseClassName             *string
+	BaseClassParentID         *int64
 }
 
 func (q *Queries) GetProductByID(ctx context.Context, id int64) (GetProductByIDRow, error) {
@@ -155,6 +204,15 @@ func (q *Queries) GetProductByID(ctx context.Context, id int64) (GetProductByIDR
 		&i.ClassParentID,
 		&i.ClassNumParams,
 		&i.ClassEnumParams,
+		&i.BaseProductID,
+		&i.BaseProductName,
+		&i.BaseProductUnits,
+		&i.BaseProductPrice,
+		&i.BaseProductIsPurchased,
+		&i.BaseProductIsFinalProduct,
+		&i.BaseClassID,
+		&i.BaseClassName,
+		&i.BaseClassParentID,
 	)
 	return i, err
 }
@@ -173,9 +231,20 @@ SELECT
     c.name AS class_name,
     c.parent_id AS class_parent_id,
     c.numeric_parameter_ids AS class_num_params,
-    c.enum_parameter_ids AS class_enum_params
+    c.enum_parameter_ids AS class_enum_params,
+    bp.id AS base_product_id,
+    bp.name AS base_product_name,
+    bp.units AS base_product_units,
+    COALESCE(bp.price, 0)::double precision AS base_product_price,
+    bp.is_purchased AS base_product_is_purchased,
+    bp.is_final_product AS base_product_is_final_product,
+    bc.id AS base_class_id,
+    bc.name AS base_class_name,
+    bc.parent_id AS base_class_parent_id
 FROM products p
 JOIN classes c ON p.class_id = c.id
+LEFT JOIN products bp ON p.base_id = bp.id
+LEFT JOIN classes bc ON bp.class_id = bc.id
 ORDER BY p.id
 LIMIT $1
 OFFSET $2
@@ -187,19 +256,28 @@ type GetProductsParams struct {
 }
 
 type GetProductsRow struct {
-	ID              int64
-	Name            string
-	Amount          *float32
-	Units           *string
-	BaseID          *int64
-	Price           float64
-	IsPurchased     bool
-	IsFinalProduct  bool
-	ClassID         int64
-	ClassName       string
-	ClassParentID   *int64
-	ClassNumParams  []int64
-	ClassEnumParams []int64
+	ID                        int64
+	Name                      string
+	Amount                    *float32
+	Units                     *string
+	BaseID                    *int64
+	Price                     float64
+	IsPurchased               bool
+	IsFinalProduct            bool
+	ClassID                   int64
+	ClassName                 string
+	ClassParentID             *int64
+	ClassNumParams            []int64
+	ClassEnumParams           []int64
+	BaseProductID             *int64
+	BaseProductName           *string
+	BaseProductUnits          *string
+	BaseProductPrice          float64
+	BaseProductIsPurchased    pgtype.Bool
+	BaseProductIsFinalProduct pgtype.Bool
+	BaseClassID               *int64
+	BaseClassName             *string
+	BaseClassParentID         *int64
 }
 
 func (q *Queries) GetProducts(ctx context.Context, arg GetProductsParams) ([]GetProductsRow, error) {
@@ -225,6 +303,15 @@ func (q *Queries) GetProducts(ctx context.Context, arg GetProductsParams) ([]Get
 			&i.ClassParentID,
 			&i.ClassNumParams,
 			&i.ClassEnumParams,
+			&i.BaseProductID,
+			&i.BaseProductName,
+			&i.BaseProductUnits,
+			&i.BaseProductPrice,
+			&i.BaseProductIsPurchased,
+			&i.BaseProductIsFinalProduct,
+			&i.BaseClassID,
+			&i.BaseClassName,
+			&i.BaseClassParentID,
 		); err != nil {
 			return nil, err
 		}

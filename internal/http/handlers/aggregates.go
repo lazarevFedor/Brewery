@@ -53,6 +53,33 @@ type aggregateHandlers struct {
 	uc AggregateService
 }
 
+// aggregateResponse - представление агрегата параметров в ответах API.
+type aggregateResponse struct {
+	ID              int64                     `json:"id"`
+	Name            string                    `json:"name"`
+	Description     string                    `json:"description,omitempty"`
+	RangeParameters []entities.RangeParameter `json:"range_parameters"`
+	EnumParameters  []enumParameter           `json:"enum_parameters"`
+}
+
+func newAggregateResponse(a entities.Aggregate) aggregateResponse {
+	return aggregateResponse{
+		ID:              a.ID,
+		Name:            a.Name,
+		Description:     a.Description,
+		RangeParameters: nonNil(a.RangeParamDetails),
+		EnumParameters:  enumParametersFromEntities(a.EnumParamDetails),
+	}
+}
+
+func newAggregatesResponse(items []entities.Aggregate) []aggregateResponse {
+	resp := make([]aggregateResponse, 0, len(items))
+	for _, a := range items {
+		resp = append(resp, newAggregateResponse(a))
+	}
+	return resp
+}
+
 // NewAggregateHandlers создает обработчики агрегатов.
 func NewAggregateHandlers(uc AggregateService) AggregateHandlers {
 	return &aggregateHandlers{uc: uc}
@@ -82,7 +109,7 @@ func (h *aggregateHandlers) CreateAggregate(c *gin.Context) {
 	}
 
 	log.Info(c.Request.Context(), "action=create resource=aggregate status=success", zap.Int64("id", created.ID))
-	c.JSON(http.StatusCreated, created)
+	c.JSON(http.StatusCreated, newAggregateResponse(*created))
 }
 
 // GetAggregates обрабатывает GET /aggregates.
@@ -98,7 +125,7 @@ func (h *aggregateHandlers) GetAggregates(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, nonNil(aggregates))
+	c.JSON(http.StatusOK, newAggregatesResponse(aggregates))
 }
 
 // UpdateAggregate обрабатывает PATCH /aggregates/{id}.
@@ -126,7 +153,7 @@ func (h *aggregateHandlers) UpdateAggregate(c *gin.Context) {
 	}
 
 	log.Info(c.Request.Context(), "action=update resource=aggregate status=success", zap.Int64("id", id))
-	c.JSON(http.StatusOK, updated)
+	c.JSON(http.StatusOK, newAggregateResponse(*updated))
 }
 
 // DeleteAggregate обрабатывает DELETE /aggregates/{id}.

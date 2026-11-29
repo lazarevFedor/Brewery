@@ -28,6 +28,8 @@ func SelectEnumValues(field string, valueType entities.EnumType) sq.SelectBuilde
 		Select(
 			"val.id",
 			"val.enum_parameter_id",
+			"param.field_name",
+			"COALESCE(param.unit, '') AS unit",
 			"val.value_raw",
 			"param.enum_type AS value_type",
 			"val.position",
@@ -44,6 +46,8 @@ func SelectEnumValuesByParameterID(parameterID uint) sq.SelectBuilder {
 		Select(
 			"val.id",
 			"val.enum_parameter_id",
+			"param.field_name",
+			"COALESCE(param.unit, '') AS unit",
 			"val.value_raw",
 			"param.enum_type AS value_type",
 			"val.position",

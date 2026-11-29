@@ -59,3 +59,31 @@ func enumValueFromEntity(v entities.EnumValue) enumValue {
 		Position:    v.Position,
 	}
 }
+
+type enumValueParameterResponse struct {
+	ID        int               `json:"id"`
+	FieldName string            `json:"field_name"`
+	Unit      string            `json:"unit,omitempty"`
+	EnumType  entities.EnumType `json:"enum_type"`
+}
+
+type enumValueResponse struct {
+	ID        int                        `json:"id"`
+	Parameter enumValueParameterResponse `json:"parameter"`
+	Value     any                        `json:"value"`
+	Position  int                        `json:"position"`
+}
+
+func enumValueResponseFromEntity(v entities.EnumValue) enumValueResponse {
+	return enumValueResponse{
+		ID: v.ID,
+		Parameter: enumValueParameterResponse{
+			ID:        v.EnumClassID,
+			FieldName: v.FieldName,
+			Unit:      v.Unit,
+			EnumType:  v.ValueType,
+		},
+		Value:    v.Value,
+		Position: v.Position,
+	}
+}

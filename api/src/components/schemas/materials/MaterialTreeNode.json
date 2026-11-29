@@ -1,20 +1,14 @@
 {
   "type": "object",
   "required": [
-    "material_id",
-    "name",
+    "material",
     "material_amount",
     "materials",
     "base"
   ],
   "properties": {
-    "material_id": {
-      "type": "integer",
-      "example": 5
-    },
-    "name": {
-      "type": "string",
-      "example": "Сусло"
+    "material": {
+      "$ref": "#/components/schemas/ProductShort"
     },
     "material_amount": {
       "type": "number",
@@ -35,20 +29,5 @@
       "example": false,
       "description": "Флаг Base материала."
     }
-  },
-  "example": {
-    "material_id": 5,
-    "name": "Сусло",
-    "material_amount": 12.5,
-    "materials": [
-      {
-        "material_id": 7,
-        "name": "Солод",
-        "material_amount": 2,
-        "materials": [],
-        "base": false
-      }
-    ],
-    "base": true
   }
 }

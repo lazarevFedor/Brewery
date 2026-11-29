@@ -2,7 +2,10 @@
   "type": "object",
   "required": [
     "id",
-    "name"
+    "name",
+    "price",
+    "is_purchased",
+    "is_final_product"
   ],
   "properties": {
     "id": {
@@ -15,10 +18,13 @@
       "description": "Название продукта",
       "example": "Солодовое сусло"
     },
-    "is_final_product": {
-      "type": "boolean",
-      "description": "Флаг конечного готового продукта",
-      "example": false
+    "class": {
+      "$ref": "#/components/schemas/ClassShort"
+    },
+    "units": {
+      "type": "string",
+      "description": "Единица измерения",
+      "example": "L"
     },
     "price": {
       "type": "number",
@@ -28,12 +34,29 @@
       "multipleOf": 0.01,
       "description": "Цена изделия",
       "example": 100.5
+    },
+    "is_purchased": {
+      "type": "boolean",
+      "description": "Флаг покупного изделия",
+      "example": false
+    },
+    "is_final_product": {
+      "type": "boolean",
+      "description": "Флаг конечного готового продукта",
+      "example": false
     }
   },
   "example": {
     "id": 1,
     "name": "Солодовое сусло",
-    "is_final_product": false,
-    "price": 100
+    "class": {
+      "id": 4,
+      "name": "Полуфабрикаты",
+      "parent_id": 2
+    },
+    "units": "L",
+    "price": 100,
+    "is_purchased": false,
+    "is_final_product": false
   }
 }

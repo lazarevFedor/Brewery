@@ -8,8 +8,8 @@
       "required": [
         "id",
         "name",
-        "class_id",
-        "base_id",
+        "class",
+        "base_product",
         "price",
         "is_purchased",
         "is_final_product",
@@ -20,7 +20,16 @@
           "type": "integer"
         },
         "class": {
-          "$ref": "#/components/schemas/ClassBase"
+          "$ref": "#/components/schemas/ClassShort"
+        },
+        "base_product": {
+          "allOf": [
+            {
+              "$ref": "#/components/schemas/ProductShort"
+            }
+          ],
+          "nullable": true,
+          "description": "Базовое изделие, на основе которого создано текущее"
         },
         "parameters": {
           "type": "object",
@@ -36,16 +45,8 @@
             ]
           }
         },
-        "class_id": {
-          "type": "integer"
-        },
-        "base_id": {
-          "type": "integer",
-          "nullable": true,
-          "description": "ID базового изделия, на основе которого создано текущее"
-        },
         "amount": {
-          "type": "integer"
+          "type": "number"
         },
         "units": {
           "type": "string"
@@ -61,10 +62,11 @@
         "id": 1,
         "name": "Балтика 0",
         "class": {
-          "name": "Светлое"
+          "id": 3,
+          "name": "Светлое",
+          "parent_id": 1
         },
-        "class_id": 1,
-        "base_id": null,
+        "base_product": null,
         "price": 100.5,
         "is_purchased": false,
         "is_final_product": true,

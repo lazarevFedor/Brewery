@@ -51,17 +51,16 @@ type ProductHandlers interface {
 
 // productResponse - представление изделия в API (схема Product в swagger).
 type productResponse struct {
-	ID             int64          `json:"id"`
-	Name           string         `json:"name"`
-	Class          classBase      `json:"class"`
-	ClassID        int64          `json:"class_id"`
-	BaseID         *int64         `json:"base_id"`
-	Price          float64        `json:"price"`
-	IsPurchased    bool           `json:"is_purchased"`
-	IsFinalProduct bool           `json:"is_final_product"`
-	Parameters     map[string]any `json:"parameters"`
-	Amount         float32        `json:"amount,omitempty"`
-	Units          string         `json:"units,omitempty"`
+	ID             int64                 `json:"id"`
+	Name           string                `json:"name"`
+	Class          classShortResponse    `json:"class"`
+	BaseProduct    *productShortResponse `json:"base_product"`
+	Price          float64               `json:"price"`
+	IsPurchased    bool                  `json:"is_purchased"`
+	IsFinalProduct bool                  `json:"is_final_product"`
+	Parameters     map[string]any        `json:"parameters"`
+	Amount         float32               `json:"amount,omitempty"`
+	Units          string                `json:"units,omitempty"`
 }
 
 // classBase - краткое представление класса изделия (схема ClassBase в swagger).
@@ -113,8 +112,7 @@ func newProductResponse(p entities.Product) productResponse {
 	resp := productResponse{
 		ID:             p.ID,
 		Name:           p.Name,
-		Class:          classBase{Name: p.ProdClass.Name},
-		ClassID:        p.ProdClass.ID,
+		Class:          newClassShortFromClass(p.ProdClass),
 		Price:          p.Price,
 		IsPurchased:    p.IsPurchased,
 		IsFinalProduct: p.IsFinalProduct,
@@ -127,9 +125,11 @@ func newProductResponse(p entities.Product) productResponse {
 		resp.Parameters = make(map[string]any)
 	}
 
-	if p.BaseID != 0 {
-		baseID := p.BaseID
-		resp.BaseID = &baseID
+	if p.BaseProduct != nil {
+		base := newProductShortResponse(*p.BaseProduct)
+		resp.BaseProduct = &base
+	} else if p.BaseID != 0 {
+		resp.BaseProduct = &productShortResponse{ID: p.BaseID}
 	}
 
 	return resp

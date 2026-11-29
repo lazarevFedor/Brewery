@@ -1,19 +1,34 @@
 {
-  "allOf": [
-    {
-      "$ref": "#/components/schemas/ParameterAggregateBase"
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "range_parameters",
+    "enum_parameters"
+  ],
+  "properties": {
+    "id": {
+      "type": "integer"
     },
-    {
-      "type": "object",
-      "required": [
-        "id",
-        "name"
-      ],
-      "properties": {
-        "id": {
-          "type": "integer"
-        }
-      }
+    "name": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "range_parameters": {
+      "type": "array",
+      "items": {
+        "$ref": "#/components/schemas/RangeParameter"
+      },
+      "default": []
+    },
+    "enum_parameters": {
+      "type": "array",
+      "items": {
+        "$ref": "#/components/schemas/EnumParameter"
+      },
+      "default": []
     }
-  ]
+  }
 }

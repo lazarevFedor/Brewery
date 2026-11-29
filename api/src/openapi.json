@@ -173,6 +173,9 @@
       "ClassBase": {
         "$ref": "./components/schemas/classes/ClassBase.json"
       },
+      "ClassShort": {
+        "$ref": "./components/schemas/classes/ClassShort.json"
+      },
       "Class": {
         "$ref": "./components/schemas/classes/Class.json"
       },
@@ -242,6 +245,9 @@
       "MaterialTreeNode": {
         "$ref": "./components/schemas/materials/MaterialTreeNode.json"
       },
+      "MaterialUsage": {
+        "$ref": "./components/schemas/materials/MaterialUsage.json"
+      },
       "HistoryRecord": {
         "$ref": "./components/schemas/history/HistoryRecord.json"
       },
@@ -253,6 +259,9 @@
       },
       "EnumValue": {
         "$ref": "./components/schemas/enums/EnumValue.json"
+      },
+      "EnumValueRead": {
+        "$ref": "./components/schemas/enums/EnumValueRead.json"
       },
       "EnumValueCreate": {
         "$ref": "./components/schemas/enums/EnumValueCreate.json"

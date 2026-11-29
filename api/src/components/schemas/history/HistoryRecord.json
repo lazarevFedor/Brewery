@@ -2,7 +2,7 @@
   "type": "object",
   "required": [
     "id",
-    "product_id",
+    "product",
     "changes",
     "created_at"
   ],
@@ -11,9 +11,21 @@
       "type": "integer",
       "example": 1
     },
-    "product_id": {
-      "type": "integer",
-      "example": 1
+    "product": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "type": "integer",
+          "example": 1
+        },
+        "name": {
+          "type": "string",
+          "example": "Балтика 0"
+        }
+      }
     },
     "changes": {
       "type": "string",

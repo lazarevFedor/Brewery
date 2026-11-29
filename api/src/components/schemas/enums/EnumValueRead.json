@@ -1,0 +1,53 @@
+{
+  "type": "object",
+  "required": [
+    "id",
+    "parameter",
+    "value",
+    "position"
+  ],
+  "properties": {
+    "id": {
+      "type": "integer",
+      "example": 1
+    },
+    "parameter": {
+      "type": "object",
+      "required": [
+        "id",
+        "field_name",
+        "enum_type"
+      ],
+      "properties": {
+        "id": {
+          "type": "integer",
+          "example": 2
+        },
+        "field_name": {
+          "type": "string",
+          "example": "filtration_type"
+        },
+        "unit": {
+          "type": "string",
+          "example": ""
+        },
+        "enum_type": {
+          "type": "string",
+          "enum": ["string", "int", "float"],
+          "example": "string"
+        }
+      }
+    },
+    "value": {
+      "oneOf": [
+        { "type": "string" },
+        { "type": "number" }
+      ],
+      "example": "Фильтрованное"
+    },
+    "position": {
+      "type": "integer",
+      "example": 1
+    }
+  }
+}

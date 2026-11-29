@@ -24,6 +24,8 @@ func (t EnumType) Valid() bool {
 type ParameterValueRow struct {
 	ID          int
 	EnumClassID int
+	FieldName   string
+	Unit        string
 	ValueRaw    string
 	ValueType   EnumType
 	Position    int
@@ -32,6 +34,8 @@ type ParameterValueRow struct {
 type EnumValue struct {
 	ID          int      `json:"id,omitempty" info:"ID значения перечисления"`
 	EnumClassID int      `json:"class_id,omitempty" info:"ID класса перечисления"`
+	FieldName   string   `json:"field_name,omitempty"`
+	Unit        string   `json:"unit,omitempty"`
 	Value       any      `json:"value,omitempty" info:"Значение перечисления"`
 	ValueType   EnumType `json:"enum_type,omitempty" info:"Тип класса перечисления"`
 	Position    int      `json:"position,omitempty" info:"Позиция значения в перечислении"`
@@ -72,6 +76,8 @@ func (e *ParameterValueRow) FromRow() (*EnumValue, error) {
 	return &EnumValue{
 		ID:          e.ID,
 		EnumClassID: e.EnumClassID,
+		FieldName:   e.FieldName,
+		Unit:        e.Unit,
 		Value:       value,
 		ValueType:   e.ValueType,
 		Position:    e.Position,

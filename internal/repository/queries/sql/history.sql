@@ -13,9 +13,11 @@ INSERT INTO change_history (
 
 -- name: GetHistoryRecordByID :many
 SELECT 
-    id,
-    product_id,
-    changes,
-    created_at
-FROM change_history
-WHERE product_id = $1;
+    ch.id,
+    ch.product_id,
+    p.name AS product_name,
+    ch.changes,
+    ch.created_at
+FROM change_history ch
+JOIN products p ON p.id = ch.product_id
+WHERE ch.product_id = $1;

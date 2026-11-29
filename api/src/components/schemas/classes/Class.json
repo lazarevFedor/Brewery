@@ -1,45 +1,60 @@
 {
-  "allOf": [
-    {
-      "$ref": "#/components/schemas/ClassBase"
-    },
-    {
-      "type": "object",
-      "required": [
-        "id",
-        "name",
-        "parent_id"
-      ],
-      "properties": {
-        "id": {
-          "type": "integer"
-        },
-        "parent_id": {
-          "type": "integer",
-          "nullable": true
-        },
-        "range_param_ids": {
-          "type": "array",
-          "items": {
-            "type": "integer"
-          },
-          "default": []
-        },
-        "enum_param_ids": {
-          "type": "array",
-          "items": {
-            "type": "integer"
-          },
-          "default": []
-        }
-      }
-    }
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "parent",
+    "range_parameters",
+    "enum_parameters"
   ],
+  "properties": {
+    "id": {
+      "type": "integer"
+    },
+    "name": {
+      "type": "string"
+    },
+    "parent": {
+      "allOf": [
+        {
+          "$ref": "#/components/schemas/ClassShort"
+        }
+      ],
+      "nullable": true
+    },
+    "range_parameters": {
+      "type": "array",
+      "items": {
+        "$ref": "#/components/schemas/RangeParameter"
+      },
+      "default": []
+    },
+    "enum_parameters": {
+      "type": "array",
+      "items": {
+        "$ref": "#/components/schemas/EnumParameter"
+      },
+      "default": []
+    }
+  },
   "example": {
-    "id": 1,
-    "name": "Пиво",
-    "parent_id": null,
-    "range_param_ids": [1, 2],
-    "enum_param_ids": [3]
+    "id": 3,
+    "name": "Светлое пиво",
+    "parent": {
+      "id": 1,
+      "name": "Пиво",
+      "parent_id": null
+    },
+    "range_parameters": [
+      {
+        "id": 1,
+        "field_name": "alcohol",
+        "min_val": 0,
+        "max_val": 12,
+        "unit": "%",
+        "inheritable": true
+      }
+    ],
+    "enum_parameters": []
   }
 }
