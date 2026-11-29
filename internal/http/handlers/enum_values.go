@@ -5,6 +5,7 @@ import (
 	"Brewery/internal/entities"
 	"context"
 	"errors"
+	"math"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -65,6 +66,11 @@ func (h *enumValuesHandlers) CreateEnumValue(c *gin.Context) {
 		return
 	}
 
+	if req.Price < 0 || math.IsNaN(req.Price) || math.IsInf(req.Price, 0) {
+		writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "price must be a finite non-negative number")
+		return
+	}
+
 	id, err := h.uc.CreateEnumValue(c.Request.Context(), req.toEntity())
 	if err != nil {
 		handleError(c, log, "failed to create enum value", err)
@@ -119,6 +125,14 @@ func (h *enumValuesHandlers) UpdateEnumValue(c *gin.Context) {
 	updates, ok := bindUpdates(c)
 	if !ok {
 		return
+	}
+
+	if rawPrice, hasPrice := updates["price"]; hasPrice {
+		price, isNum := rawPrice.(float64)
+		if !isNum || price < 0 || math.IsNaN(price) || math.IsInf(price, 0) {
+			writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "price must be a finite non-negative number")
+			return
+		}
 	}
 
 	if err = h.uc.UpdateEnumValue(c.Request.Context(), toUint(id), updates); err != nil {

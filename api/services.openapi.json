@@ -3127,6 +3127,14 @@
           "unit": {
             "type": "string",
             "example": "L"
+          },
+          "price_per_unit": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "default": 0,
+            "description": "Стоимость за единицу параметра (например, цена за 1 метр или 1 грамм)",
+            "example": 120.5
           }
         }
       },
@@ -3157,7 +3165,8 @@
               "field_name",
               "min_val",
               "max_val",
-              "inheritable"
+              "inheritable",
+              "price_per_unit"
             ],
             "properties": {
               "id": {
@@ -3182,6 +3191,12 @@
           },
           "unit": {
             "type": "string"
+          },
+          "price_per_unit": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "description": "Стоимость за единицу параметра"
           }
         }
       },
@@ -3711,7 +3726,8 @@
                     "required": [
                       "id",
                       "value",
-                      "position"
+                      "position",
+                      "price"
                     ],
                     "properties": {
                       "id": {
@@ -3729,6 +3745,12 @@
                       },
                       "position": {
                         "type": "integer"
+                      },
+                      "price": {
+                        "type": "number",
+                        "format": "double",
+                        "minimum": 0,
+                        "description": "Стоимость данного значения перечисления"
                       }
                     }
                   }
@@ -4099,6 +4121,14 @@
           },
           "position": {
             "type": "integer"
+          },
+          "price": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "default": 0,
+            "description": "Стоимость данного значения перечисления",
+            "example": 50.0
           }
         }
       },
@@ -4114,7 +4144,8 @@
               "enum_type",
               "parameter_id",
               "value",
-              "position"
+              "position",
+              "price"
             ],
             "properties": {
               "id": {
@@ -4136,7 +4167,8 @@
           "id",
           "parameter",
           "value",
-          "position"
+          "position",
+          "price"
         ],
         "properties": {
           "id": {
@@ -4188,6 +4220,13 @@
           "position": {
             "type": "integer",
             "example": 1
+          },
+          "price": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "description": "Стоимость данного значения перечисления",
+            "example": 50.0
           }
         }
       },

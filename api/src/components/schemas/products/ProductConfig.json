@@ -53,7 +53,8 @@
               "required": [
                 "id",
                 "value",
-                "position"
+                "position",
+                "price"
               ],
               "properties": {
                 "id": {
@@ -71,6 +72,12 @@
                 },
                 "position": {
                   "type": "integer"
+                },
+                "price": {
+                  "type": "number",
+                  "format": "double",
+                  "minimum": 0,
+                  "description": "Стоимость данного значения перечисления"
                 }
               }
             }

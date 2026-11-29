@@ -340,11 +340,11 @@ func TestProductConfigHandlers(t *testing.T) {
 				},
 				RangeParameters: []entities.ConfigurableRangeParameter{
 					{
-						Parameter: entities.RangeParameter{ID: 1, FieldName: "dry_hops_g", MinValue: 0, MaxValue: 500, Unit: "g", Inheritable: true},
+						Parameter: entities.RangeParameter{ID: 1, FieldName: "dry_hops_g", MinValue: 0, MaxValue: 500, Unit: "g", Inheritable: true, PricePerUnit: 2.5},
 						Required:  true,
 					},
 					{
-						Parameter: entities.RangeParameter{ID: 3, FieldName: "second_hop_addition_g", MinValue: 0, MaxValue: 200, Unit: "g", Inheritable: true},
+						Parameter: entities.RangeParameter{ID: 3, FieldName: "second_hop_addition_g", MinValue: 0, MaxValue: 200, Unit: "g", Inheritable: true, PricePerUnit: 3.0},
 						Required:  false,
 					},
 				},
@@ -353,7 +353,7 @@ func TestProductConfigHandlers(t *testing.T) {
 						Parameter: entities.EnumParameter{ID: 2, Type: "string", FieldName: "hop_profile", Inheritable: false},
 						Required:  true,
 						Values: []entities.EnumValue{
-							{ID: 11, EnumClassID: 2, Value: "Citra + Mosaic", ValueType: entities.EnumValueTypeString, Position: 1},
+							{ID: 11, EnumClassID: 2, Value: "Citra + Mosaic", ValueType: entities.EnumValueTypeString, Position: 1, Price: 120.0},
 						},
 					},
 				},
@@ -389,6 +389,12 @@ func TestProductConfigHandlers(t *testing.T) {
 		}
 		if !enums[0].(map[string]any)["required"].(bool) {
 			t.Fatalf("expected required=true on enum_parameters[0]: %+v", enums[0])
+		}
+		if ranges[0].(map[string]any)["parameter"].(map[string]any)["price_per_unit"].(float64) != 2.5 {
+			t.Fatalf("expected price_per_unit=2.5, got %+v", ranges[0])
+		}
+		if enums[0].(map[string]any)["values"].([]any)[0].(map[string]any)["price"].(float64) != 120.0 {
+			t.Fatalf("expected enum value price=120.0, got %+v", enums[0])
 		}
 	})
 
@@ -567,6 +573,170 @@ func TestOrderHandlers(t *testing.T) {
 		})
 		if recErr.Code != http.StatusUnprocessableEntity {
 			t.Fatalf("expected 422 on validation error, got %d", recErr.Code)
+		}
+	})
+}
+
+type stubRangeParamsService struct {
+	created *entities.RangeParameter
+	updated map[string]any
+}
+
+func (s *stubRangeParamsService) CreateRangeParameter(_ context.Context, param *entities.RangeParameter) (*entities.RangeParameter, error) {
+	s.created = param
+	cp := *param
+	cp.ID = 15
+	return &cp, nil
+}
+
+func (s *stubRangeParamsService) ListRangeParameters(_ context.Context, _ string) ([]entities.RangeParameter, error) {
+	return nil, nil
+}
+
+func (s *stubRangeParamsService) UpdateRangeParameter(_ context.Context, id int64, updates map[string]any) (*entities.RangeParameter, error) {
+	s.updated = updates
+	return &entities.RangeParameter{ID: id, FieldName: "length_m", PricePerUnit: 450}, nil
+}
+
+func (s *stubRangeParamsService) DeleteRangeParameter(_ context.Context, _ int64) (*entities.RangeParameter, error) {
+	return nil, nil
+}
+
+type stubEnumValuesService struct {
+	created entities.EnumValue
+	list    []entities.EnumValue
+	updated map[string]any
+}
+
+func (s *stubEnumValuesService) CreateEnumValue(_ context.Context, enum entities.EnumValue) (uint, error) {
+	s.created = enum
+	return 21, nil
+}
+
+func (s *stubEnumValuesService) ListEnumValues(_ context.Context, _ string, _ entities.EnumType) ([]entities.EnumValue, error) {
+	return s.list, nil
+}
+
+func (s *stubEnumValuesService) UpdateEnumValue(_ context.Context, _ uint, updates map[string]any) error {
+	s.updated = updates
+	return nil
+}
+
+func (s *stubEnumValuesService) DeleteEnumValue(_ context.Context, _ uint) error {
+	return nil
+}
+
+func TestParameterPricingHandlers(t *testing.T) {
+	t.Run("RangeParameter accepts and validates price_per_unit", func(t *testing.T) {
+		svc := &stubRangeParamsService{}
+		h := NewRangeParametersHandlers(svc)
+		r := newTestGinEngine(t)
+		r.POST("/api/range", h.CreateRangeParameter)
+		r.PATCH("/api/range/:id", h.UpdateRangeParameter)
+
+		recBad := performJSONRequest(t, r, http.MethodPost, "/api/range", map[string]any{
+			"field_name":     "length_m",
+			"min_val":        1,
+			"max_val":        10,
+			"unit":           "m",
+			"price_per_unit": -5,
+		})
+		if recBad.Code != http.StatusBadRequest {
+			t.Fatalf("expected 400 for negative price_per_unit, got %d", recBad.Code)
+		}
+
+		recOK := performJSONRequest(t, r, http.MethodPost, "/api/range", map[string]any{
+			"field_name":     "length_m",
+			"min_val":        1,
+			"max_val":        10,
+			"unit":           "m",
+			"inheritable":    true,
+			"price_per_unit": 450.5,
+		})
+		if recOK.Code != http.StatusCreated {
+			t.Fatalf("expected 201, got %d: %s", recOK.Code, recOK.Body.String())
+		}
+		if svc.created.PricePerUnit != 450.5 {
+			t.Fatalf("expected PricePerUnit=450.5, got %v", svc.created.PricePerUnit)
+		}
+
+		recPatchBad := performJSONRequest(t, r, http.MethodPatch, "/api/range/15", map[string]any{
+			"price_per_unit": "free",
+		})
+		if recPatchBad.Code != http.StatusBadRequest {
+			t.Fatalf("expected 400 for non-numeric price_per_unit, got %d", recPatchBad.Code)
+		}
+
+		recPatchOK := performJSONRequest(t, r, http.MethodPatch, "/api/range/15", map[string]any{
+			"price_per_unit": 450,
+		})
+		if recPatchOK.Code != http.StatusOK || svc.updated["price_per_unit"] != float64(450) {
+			t.Fatalf("unexpected patch result: code=%d updates=%+v", recPatchOK.Code, svc.updated)
+		}
+	})
+
+	t.Run("EnumValue accepts, validates, and returns price", func(t *testing.T) {
+		svc := &stubEnumValuesService{
+			list: []entities.EnumValue{
+				{
+					ID:          21,
+					EnumClassID: 4,
+					FieldName:   "hop_profile",
+					Value:       "Citra",
+					ValueType:   entities.EnumValueTypeString,
+					Position:    1,
+					Price:       150.25,
+				},
+			},
+		}
+		h := NewEnumValuesHandlers(svc)
+		r := newTestGinEngine(t)
+		r.POST("/api/enums/value", h.CreateEnumValue)
+		r.GET("/api/enums/value", h.ListEnumValues)
+		r.PATCH("/api/enums/value/:id", h.UpdateEnumValue)
+
+		recBad := performJSONRequest(t, r, http.MethodPost, "/api/enums/value", map[string]any{
+			"parameter_id": 4,
+			"enum_type":    "string",
+			"value":        "Citra",
+			"position":     1,
+			"price":        -10,
+		})
+		if recBad.Code != http.StatusBadRequest {
+			t.Fatalf("expected 400 for negative price, got %d", recBad.Code)
+		}
+
+		recOK := performJSONRequest(t, r, http.MethodPost, "/api/enums/value", map[string]any{
+			"parameter_id": 4,
+			"enum_type":    "string",
+			"value":        "Citra",
+			"position":     1,
+			"price":        150.25,
+		})
+		if recOK.Code != http.StatusCreated {
+			t.Fatalf("expected 201, got %d: %s", recOK.Code, recOK.Body.String())
+		}
+		if svc.created.Price != 150.25 {
+			t.Fatalf("expected Price=150.25, got %v", svc.created.Price)
+		}
+
+		recList := performJSONRequest(t, r, http.MethodGet, "/api/enums/value?field_name=hop_profile&enum_type=string", nil)
+		if recList.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d", recList.Code)
+		}
+		var list []map[string]any
+		if err := json.Unmarshal(recList.Body.Bytes(), &list); err != nil {
+			t.Fatalf("unmarshal list: %v", err)
+		}
+		if list[0]["price"].(float64) != 150.25 {
+			t.Fatalf("expected price=150.25 in list, got %+v", list[0])
+		}
+
+		recPatchBad := performJSONRequest(t, r, http.MethodPatch, "/api/enums/value/21", map[string]any{
+			"price": -1,
+		})
+		if recPatchBad.Code != http.StatusBadRequest {
+			t.Fatalf("expected 400 for negative patch price, got %d", recPatchBad.Code)
 		}
 	})
 }

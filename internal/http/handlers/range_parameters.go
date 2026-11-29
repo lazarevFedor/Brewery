@@ -4,6 +4,7 @@ import (
 	"Brewery/internal/apperrors"
 	"Brewery/internal/entities"
 	"context"
+	"math"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -71,6 +72,11 @@ func (h *rangeParametersHandlers) CreateRangeParameter(c *gin.Context) {
 		return
 	}
 
+	if req.PricePerUnit < 0 || math.IsNaN(req.PricePerUnit) || math.IsInf(req.PricePerUnit, 0) {
+		writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "price_per_unit must be a finite non-negative number")
+		return
+	}
+
 	created, err := h.uc.CreateRangeParameter(c.Request.Context(), &req)
 	if err != nil {
 		handleError(c, log, "failed to create range parameter", err)
@@ -113,6 +119,14 @@ func (h *rangeParametersHandlers) UpdateRangeParameter(c *gin.Context) {
 	updates, ok := bindUpdates(c)
 	if !ok {
 		return
+	}
+
+	if rawPrice, hasPrice := updates["price_per_unit"]; hasPrice {
+		price, isNum := rawPrice.(float64)
+		if !isNum || price < 0 || math.IsNaN(price) || math.IsInf(price, 0) {
+			writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "price_per_unit must be a finite non-negative number")
+			return
+		}
 	}
 
 	updated, err := h.uc.UpdateRangeParameter(c.Request.Context(), id, updates)

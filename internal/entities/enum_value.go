@@ -29,6 +29,7 @@ type ParameterValueRow struct {
 	ValueRaw    string
 	ValueType   EnumType
 	Position    int
+	Price       float64
 }
 
 type EnumValue struct {
@@ -39,6 +40,7 @@ type EnumValue struct {
 	Value       any      `json:"value,omitempty" info:"Значение перечисления"`
 	ValueType   EnumType `json:"enum_type,omitempty" info:"Тип класса перечисления"`
 	Position    int      `json:"position,omitempty" info:"Позиция значения в перечислении"`
+	Price       float64  `json:"price" info:"Стоимость значения перечисления"`
 }
 
 //easyjson:json
@@ -60,6 +62,7 @@ func (e *EnumValue) ToRow() (*ParameterValueRow, error) {
 		ValueRaw:    valueStr,
 		ValueType:   e.ValueType,
 		Position:    e.Position,
+		Price:       e.Price,
 	}, nil
 }
 
@@ -81,6 +84,7 @@ func (e *ParameterValueRow) FromRow() (*EnumValue, error) {
 		Value:       value,
 		ValueType:   e.ValueType,
 		Position:    e.Position,
+		Price:       e.Price,
 	}, nil
 }
 

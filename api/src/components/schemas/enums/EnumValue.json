@@ -10,7 +10,8 @@
         "enum_type",
         "parameter_id",
         "value",
-        "position"
+        "position",
+        "price"
       ],
       "properties": {
         "id": {

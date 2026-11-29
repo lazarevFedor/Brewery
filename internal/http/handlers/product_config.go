@@ -34,9 +34,10 @@ type configurableRangeParameterResponse struct {
 }
 
 type configurableEnumValueResponse struct {
-	ID       int `json:"id"`
-	Value    any `json:"value"`
-	Position int `json:"position"`
+	ID       int     `json:"id"`
+	Value    any     `json:"value"`
+	Position int     `json:"position"`
+	Price    float64 `json:"price"`
 }
 
 type configurableEnumParameterResponse struct {
@@ -72,6 +73,7 @@ func newProductConfigResponse(cfg entities.ProductConfig) productConfigResponse 
 				ID:       v.ID,
 				Value:    v.Value,
 				Position: v.Position,
+				Price:    v.Price,
 			})
 		}
 		enums = append(enums, configurableEnumParameterResponse{
