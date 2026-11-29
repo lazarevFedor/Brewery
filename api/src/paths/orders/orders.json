@@ -1,0 +1,61 @@
+{
+  "get": {
+    "tags": [
+      "Orders"
+    ],
+    "summary": "Get all orders",
+    "operationId": "listOrders",
+    "parameters": [
+      {
+        "$ref": "#/components/parameters/Offset"
+      },
+      {
+        "$ref": "#/components/parameters/Limit"
+      }
+    ],
+    "responses": {
+      "200": {
+        "description": "Список заказов",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Order"
+              }
+            }
+          }
+        }
+      },
+      "400": {
+        "$ref": "#/components/responses/400_bad_request"
+      },
+      "500": {
+        "$ref": "#/components/responses/500_internal_server_error"
+      }
+    }
+  },
+  "post": {
+    "tags": [
+      "Orders"
+    ],
+    "summary": "Create a new order",
+    "description": "Создаёт новый пустой заказ пользователя, в который затем добавляются финальные изделия (simple или variant).",
+    "operationId": "createOrder",
+    "responses": {
+      "201": {
+        "description": "Созданный заказ",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Order"
+            }
+          }
+        }
+      },
+      "500": {
+        "$ref": "#/components/responses/500_internal_server_error"
+      }
+    }
+  }
+}

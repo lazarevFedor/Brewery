@@ -1,0 +1,28 @@
+{
+  "type": "object",
+  "required": [
+    "id",
+    "price",
+    "items"
+  ],
+  "properties": {
+    "id": {
+      "type": "integer",
+      "example": 1
+    },
+    "price": {
+      "type": "number",
+      "format": "double",
+      "minimum": 0,
+      "description": "Суммарная стоимость заказа",
+      "example": 150.0
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/components/schemas/OrderItem"
+      },
+      "default": []
+    }
+  }
+}

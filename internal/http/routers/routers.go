@@ -27,6 +27,8 @@ func RegisterRouters(e *gin.Engine, h handlers.Handlers) {
 	registerAggregateRouters(admin, h)
 	registerEquipmentRouters(api, admin, h)
 	registerOperationRouters(api, admin, h)
+	registerProductConfigRouters(api, h)
+	registerOrderRouters(api, h)
 
 	e.GET("/metrics", gin.WrapH(promhttp.Handler()))
 }
@@ -130,4 +132,25 @@ func registerOperationRouters(api, admin *gin.RouterGroup, h handlers.Handlers) 
 	admin.POST("/operations", h.OperationHandler.CreateOperation)
 	admin.PATCH("/operations/:id", h.OperationHandler.UpdateOperation)
 	admin.DELETE("/operations/:id", h.OperationHandler.DeleteOperation)
+}
+
+func registerProductConfigRouters(api *gin.RouterGroup, h handlers.Handlers) {
+	if h.ProductConfigHandler == nil {
+		return
+	}
+	api.GET("/products/:id/config", h.ProductConfigHandler.GetProductConfig)
+	api.POST("/products/:id/variants", h.ProductConfigHandler.CreateProductVariant)
+}
+
+func registerOrderRouters(api *gin.RouterGroup, h handlers.Handlers) {
+	if h.OrderHandler == nil {
+		return
+	}
+	api.POST("/orders", h.OrderHandler.CreateOrder)
+	api.GET("/orders", h.OrderHandler.ListOrders)
+	api.GET("/orders/:id", h.OrderHandler.GetOrder)
+	api.DELETE("/orders/:id", h.OrderHandler.DeleteOrder)
+	api.GET("/orders/:id/items", h.OrderHandler.ListOrderItems)
+	api.POST("/orders/:id/items", h.OrderHandler.AddOrderItem)
+	api.DELETE("/orders/:id/items/:item_id", h.OrderHandler.DeleteOrderItem)
 }

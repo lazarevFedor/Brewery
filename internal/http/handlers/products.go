@@ -51,16 +51,18 @@ type ProductHandlers interface {
 
 // productResponse - представление изделия в API (схема Product в swagger).
 type productResponse struct {
-	ID             int64                 `json:"id"`
-	Name           string                `json:"name"`
-	Class          classShortResponse    `json:"class"`
-	BaseProduct    *productShortResponse `json:"base_product"`
-	Price          float64               `json:"price"`
-	IsPurchased    bool                  `json:"is_purchased"`
-	IsFinalProduct bool                  `json:"is_final_product"`
-	Parameters     map[string]any        `json:"parameters"`
-	Amount         float32               `json:"amount,omitempty"`
-	Units          string                `json:"units,omitempty"`
+	ID                     int64                                         `json:"id"`
+	Name                   string                                        `json:"name"`
+	Kind                   entities.ProductKind                          `json:"kind"`
+	Class                  classShortResponse                            `json:"class"`
+	BaseProduct            *productShortResponse                         `json:"base_product"`
+	Price                  float64                                       `json:"price"`
+	IsPurchased            bool                                          `json:"is_purchased"`
+	IsFinalProduct         bool                                          `json:"is_final_product"`
+	Parameters             map[string]any                                `json:"parameters"`
+	ConfigurableParameters map[string]entities.ConfigurableParameterSpec `json:"configurable_parameters"`
+	Amount                 float32                                       `json:"amount,omitempty"`
+	Units                  string                                        `json:"units,omitempty"`
 }
 
 // classBase - краткое представление класса изделия (схема ClassBase в swagger).
@@ -70,27 +72,36 @@ type classBase struct {
 
 // productCreateRequest - тело запроса на создание изделия (схема ProductCreate в swagger).
 type productCreateRequest struct {
-	Name           string         `json:"name"`
-	Class          *classBase     `json:"class"`
-	ClassID        int64          `json:"class_id"`
-	BaseID         *int64         `json:"base_id"`
-	Price          *float64       `json:"price"`
-	IsPurchased    bool           `json:"is_purchased"`
-	IsFinalProduct bool           `json:"is_final_product"`
-	Parameters     map[string]any `json:"parameters"`
-	Amount         float32        `json:"amount"`
-	Units          string         `json:"units"`
+	Name                   string                                        `json:"name"`
+	Kind                   entities.ProductKind                          `json:"kind"`
+	Class                  *classBase                                    `json:"class"`
+	ClassID                int64                                         `json:"class_id"`
+	BaseID                 *int64                                        `json:"base_id"`
+	Price                  *float64                                      `json:"price"`
+	IsPurchased            bool                                          `json:"is_purchased"`
+	IsFinalProduct         bool                                          `json:"is_final_product"`
+	Parameters             map[string]any                                `json:"parameters"`
+	ConfigurableParameters map[string]entities.ConfigurableParameterSpec `json:"configurable_parameters"`
+	Amount                 float32                                       `json:"amount"`
+	Units                  string                                        `json:"units"`
 }
 
 func (r productCreateRequest) toEntity() entities.Product {
+	kind := r.Kind
+	if kind == "" {
+		kind = entities.ProductKindSimple
+	}
+
 	product := entities.Product{
-		Name:           r.Name,
-		ProdClass:      entities.Class{ID: r.ClassID},
-		IsPurchased:    r.IsPurchased,
-		IsFinalProduct: r.IsFinalProduct,
-		Parameters:     r.Parameters,
-		Amount:         r.Amount,
-		Unit:           r.Units,
+		Name:                   r.Name,
+		Kind:                   kind,
+		ProdClass:              entities.Class{ID: r.ClassID},
+		IsPurchased:            r.IsPurchased,
+		IsFinalProduct:         r.IsFinalProduct,
+		Parameters:             r.Parameters,
+		ConfigurableParameters: r.ConfigurableParameters,
+		Amount:                 r.Amount,
+		Unit:                   r.Units,
 	}
 
 	if r.Class != nil {
@@ -109,20 +120,30 @@ func (r productCreateRequest) toEntity() entities.Product {
 }
 
 func newProductResponse(p entities.Product) productResponse {
+	kind := p.Kind
+	if kind == "" {
+		kind = entities.ProductKindSimple
+	}
+
 	resp := productResponse{
-		ID:             p.ID,
-		Name:           p.Name,
-		Class:          newClassShortFromClass(p.ProdClass),
-		Price:          p.Price,
-		IsPurchased:    p.IsPurchased,
-		IsFinalProduct: p.IsFinalProduct,
-		Parameters:     p.Parameters,
-		Amount:         p.Amount,
-		Units:          p.Unit,
+		ID:                     p.ID,
+		Name:                   p.Name,
+		Kind:                   kind,
+		Class:                  newClassShortFromClass(p.ProdClass),
+		Price:                  p.Price,
+		IsPurchased:            p.IsPurchased,
+		IsFinalProduct:         p.IsFinalProduct,
+		Parameters:             p.Parameters,
+		ConfigurableParameters: p.ConfigurableParameters,
+		Amount:                 p.Amount,
+		Units:                  p.Unit,
 	}
 
 	if resp.Parameters == nil {
 		resp.Parameters = make(map[string]any)
+	}
+	if resp.ConfigurableParameters == nil {
+		resp.ConfigurableParameters = make(map[string]entities.ConfigurableParameterSpec)
 	}
 
 	if p.BaseProduct != nil {
@@ -196,6 +217,32 @@ func (h *productHandlers) CreateProduct(c *gin.Context) {
 		return
 	}
 
+	if req.Kind != "" {
+		if req.Kind == entities.ProductKindVariant {
+			writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "Variant products must be created via POST /products/{id}/variants")
+			return
+		}
+		if req.Kind != entities.ProductKindSimple && req.Kind != entities.ProductKindTemplate {
+			writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "Product kind must be simple or template")
+			return
+		}
+	}
+
+	effectiveKind := req.Kind
+	if effectiveKind == "" {
+		effectiveKind = entities.ProductKindSimple
+	}
+	if effectiveKind != entities.ProductKindTemplate && len(req.ConfigurableParameters) > 0 {
+		writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "configurable_parameters are only allowed for template products")
+		return
+	}
+	for field := range req.ConfigurableParameters {
+		if _, exists := req.Parameters[field]; exists {
+			writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "parameter "+field+" cannot be in both parameters and configurable_parameters")
+			return
+		}
+	}
+
 	if req.ClassID == 0 && (req.Class == nil || req.Class.Name == "") {
 		writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "Product class is required")
 		return
@@ -261,19 +308,9 @@ func (h *productHandlers) UpdateProduct(c *gin.Context) {
 		return
 	}
 
-	for _, field := range productUpdateIntFields {
-		raw, exists := updates[field]
-		if !exists || (field == "base_id" && raw == nil) {
-			continue
-		}
-
-		num, isNum := raw.(float64)
-		if !isNum || num != float64(int64(num)) {
-			writeError(c, http.StatusBadRequest, apperrors.CodeValidation, field+" must be an integer")
-			return
-		}
-
-		updates[field] = int64(num)
+	if msg := validateProductPatchUpdates(updates); msg != "" {
+		writeError(c, http.StatusBadRequest, apperrors.CodeValidation, msg)
+		return
 	}
 
 	updated, err := h.uc.UpdateProduct(c.Request.Context(), id, updates)
@@ -394,4 +431,69 @@ func (h *productHandlers) search(c *gin.Context, filters []entities.FilterParame
 	}
 
 	c.JSON(http.StatusOK, newProductsResponse(products))
+}
+
+func validateProductPatchUpdates(updates map[string]any) string {
+	if _, hasID := updates["id"]; hasID {
+		return "id cannot be updated"
+	}
+
+	var updatedKind entities.ProductKind
+	if rawKind, hasKind := updates["kind"]; hasKind {
+		kindStr, isStr := rawKind.(string)
+		if !isStr || !entities.ProductKind(kindStr).Valid() {
+			return "kind must be one of: simple, template, variant"
+		}
+		updatedKind = entities.ProductKind(kindStr)
+	}
+
+	for _, field := range productUpdateIntFields {
+		raw, exists := updates[field]
+		if !exists || (field == "base_id" && raw == nil) {
+			continue
+		}
+		num, isNum := raw.(float64)
+		if !isNum || num != float64(int64(num)) {
+			return field + " must be an integer"
+		}
+		updates[field] = int64(num)
+	}
+
+	rawConf, hasConf := updates["configurable_parameters"]
+	if !hasConf {
+		return ""
+	}
+	confMap, isMap := rawConf.(map[string]any)
+	if !isMap {
+		return "configurable_parameters must be an object"
+	}
+
+	paramsMap, _ := updates["parameters"].(map[string]any)
+	hasNonNilConf := false
+	for field, rawSpec := range confMap {
+		if rawSpec == nil {
+			continue
+		}
+		hasNonNilConf = true
+		specMap, isSpecMap := rawSpec.(map[string]any)
+		if !isSpecMap {
+			return "configurable_parameters." + field + " must be an object or null"
+		}
+		rawReq, hasReq := specMap["required"]
+		if !hasReq {
+			return "configurable_parameters." + field + ".required is required"
+		}
+		if _, isBool := rawReq.(bool); !isBool {
+			return "configurable_parameters." + field + ".required must be a boolean"
+		}
+		if paramsMap != nil && paramsMap[field] != nil {
+			return "parameter " + field + " cannot be in both parameters and configurable_parameters"
+		}
+	}
+
+	if hasNonNilConf && updatedKind != "" && updatedKind != entities.ProductKindTemplate {
+		return "configurable_parameters are only allowed for template products"
+	}
+
+	return ""
 }

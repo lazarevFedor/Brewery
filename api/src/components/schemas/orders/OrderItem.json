@@ -1,0 +1,29 @@
+{
+  "type": "object",
+  "required": [
+    "id",
+    "order_id",
+    "product",
+    "price"
+  ],
+  "properties": {
+    "id": {
+      "type": "integer",
+      "example": 10
+    },
+    "order_id": {
+      "type": "integer",
+      "example": 1
+    },
+    "product": {
+      "$ref": "#/components/schemas/ProductShort"
+    },
+    "price": {
+      "type": "number",
+      "format": "double",
+      "minimum": 0,
+      "description": "Финальная цена изделия в позиции заказа",
+      "example": 150.0
+    }
+  }
+}

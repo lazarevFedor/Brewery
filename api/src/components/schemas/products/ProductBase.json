@@ -5,6 +5,9 @@
       "type": "string",
       "description": "Название продукта"
     },
+    "kind": {
+      "$ref": "#/components/schemas/ProductKind"
+    },
     "is_final_product": {
       "type": "boolean",
       "description": "Флаг, указывающий, является ли изделие конечным готовым продуктом (true), а не базовым материалом или полуфабрикатом в переходном состоянии (false)",

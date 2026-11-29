@@ -1,0 +1,39 @@
+{
+  "get": {
+    "tags": [
+      "Products"
+    ],
+    "summary": "Get configurable parameters for a template product",
+    "description": "Возвращает шаблон изделия, список его конфигурируемых параметров (configurable_parameters) с признаком обязательности required и ограничениями (min_val/max_val и допустимые значения перечислений).",
+    "operationId": "getProductConfig",
+    "parameters": [
+      {
+        "$ref": "#/components/parameters/Id"
+      }
+    ],
+    "responses": {
+      "200": {
+        "description": "Конфигурация параметров шаблона",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProductConfig"
+            }
+          }
+        }
+      },
+      "400": {
+        "$ref": "#/components/responses/400_bad_request"
+      },
+      "404": {
+        "$ref": "#/components/responses/404_not_found"
+      },
+      "422": {
+        "$ref": "#/components/responses/422_validation_error"
+      },
+      "500": {
+        "$ref": "#/components/responses/500_internal_server_error"
+      }
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "object",
+  "required": [
+    "product_id"
+  ],
+  "properties": {
+    "product_id": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Идентификатор финального изделия (is_final_product = true, kind = simple или variant)",
+      "example": 42
+    }
+  }
+}
