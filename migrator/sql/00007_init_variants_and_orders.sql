@@ -1,6 +1,6 @@
 -- +goose Up
 
--- Вид изделия: простое, типовое (шаблон) или вариант исполнения
+-- Вид изделия: простое, шаблон или вариант исполнения
 ALTER TABLE products
     ADD COLUMN kind TEXT NOT NULL DEFAULT 'simple',
     ADD COLUMN template_id BIGINT REFERENCES products (id) ON DELETE RESTRICT,
@@ -11,7 +11,7 @@ ALTER TABLE products
 CREATE INDEX IF NOT EXISTS idx_products_template_id
 ON products USING btree (template_id);
 
--- Цена параметров: за единицу числового параметра и за значение перечисления
+-- Цена параметров. Ха единицу числового параметра и за значение перечисления
 ALTER TABLE range_parameters
     ADD COLUMN unit_price NUMERIC(12, 2) NOT NULL DEFAULT 0,
     ADD CONSTRAINT chk_range_parameter_unit_price CHECK (unit_price >= 0);
@@ -60,7 +60,7 @@ CREATE TABLE IF NOT EXISTS template_constraints (
     CONSTRAINT uq_template_constraint_code UNIQUE (template_id, code)
 );
 
--- Заказчики и заказы
+-- Заказчики
 CREATE TABLE IF NOT EXISTS customers (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name TEXT NOT NULL,
