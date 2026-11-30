@@ -1,0 +1,16 @@
+{
+  "type": "object",
+  "description": "Обновляет переданные поля покупателя. Обновление id не допускается.",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "example": "ООО Новый Бар"
+    },
+    "contact": {
+      "type": "string",
+      "nullable": true,
+      "example": "order@newbar.ru"
+    }
+  }
+}

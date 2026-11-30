@@ -54,6 +54,7 @@ type productResponse struct {
 	ID                     int64                                         `json:"id"`
 	Name                   string                                        `json:"name"`
 	Kind                   entities.ProductKind                          `json:"kind"`
+	TemplateID             *int64                                        `json:"template_id,omitempty"`
 	Class                  classShortResponse                            `json:"class"`
 	BaseProduct            *productShortResponse                         `json:"base_product"`
 	Price                  float64                                       `json:"price"`
@@ -74,6 +75,7 @@ type classBase struct {
 type productCreateRequest struct {
 	Name                   string                                        `json:"name"`
 	Kind                   entities.ProductKind                          `json:"kind"`
+	TemplateID             *int64                                        `json:"template_id"`
 	Class                  *classBase                                    `json:"class"`
 	ClassID                int64                                         `json:"class_id"`
 	BaseID                 *int64                                        `json:"base_id"`
@@ -95,6 +97,7 @@ func (r productCreateRequest) toEntity() entities.Product {
 	product := entities.Product{
 		Name:                   r.Name,
 		Kind:                   kind,
+		TemplateID:             r.TemplateID,
 		ProdClass:              entities.Class{ID: r.ClassID},
 		IsPurchased:            r.IsPurchased,
 		IsFinalProduct:         r.IsFinalProduct,
@@ -129,6 +132,7 @@ func newProductResponse(p entities.Product) productResponse {
 		ID:                     p.ID,
 		Name:                   p.Name,
 		Kind:                   kind,
+		TemplateID:             p.TemplateID,
 		Class:                  newClassShortFromClass(p.ProdClass),
 		Price:                  p.Price,
 		IsPurchased:            p.IsPurchased,
@@ -166,7 +170,7 @@ func newProductsResponse(products []entities.Product) []productResponse {
 }
 
 // productUpdateIntFields - поля PATCH-запроса, которые приходят из JSON как float64, а сервис ждет целое.
-var productUpdateIntFields = []string{"class_id", "base_id"}
+var productUpdateIntFields = []string{"class_id", "base_id", "template_id"}
 
 // productHandlers реализует ProductHandlers.
 type productHandlers struct {
@@ -241,6 +245,11 @@ func (h *productHandlers) CreateProduct(c *gin.Context) {
 			writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "parameter "+field+" cannot be in both parameters and configurable_parameters")
 			return
 		}
+	}
+
+	if req.TemplateID != nil && *req.TemplateID <= 0 {
+		writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "template_id must be positive")
+		return
 	}
 
 	if req.ClassID == 0 && (req.Class == nil || req.Class.Name == "") {
@@ -449,12 +458,15 @@ func validateProductPatchUpdates(updates map[string]any) string {
 
 	for _, field := range productUpdateIntFields {
 		raw, exists := updates[field]
-		if !exists || (field == "base_id" && raw == nil) {
+		if !exists || ((field == "base_id" || field == "template_id") && raw == nil) {
 			continue
 		}
 		num, isNum := raw.(float64)
 		if !isNum || num != float64(int64(num)) {
 			return field + " must be an integer"
+		}
+		if field == "template_id" && num <= 0 {
+			return "template_id must be positive"
 		}
 		updates[field] = int64(num)
 	}

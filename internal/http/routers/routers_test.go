@@ -23,13 +23,36 @@ func (routerConfigStub) CreateProductVariant(_ context.Context, templateID int64
 	return &entities.Product{ID: 20, BaseID: templateID, Kind: entities.ProductKindVariant}, nil
 }
 
-type routerOrderStub struct{}
+type routerCustomerStub struct{}
 
-func (routerOrderStub) CreateOrder(_ context.Context) (*entities.Order, error) {
-	return &entities.Order{ID: 1}, nil
+func (routerCustomerStub) CreateCustomer(_ context.Context, customer entities.Customer) (*entities.Customer, error) {
+	customer.ID = 1
+	return &customer, nil
 }
 
-func (routerOrderStub) GetOrders(_ context.Context, _, _ int32) ([]entities.Order, error) {
+func (routerCustomerStub) GetCustomers(_ context.Context, _, _ int32) ([]entities.Customer, error) {
+	return []entities.Customer{}, nil
+}
+
+func (routerCustomerStub) GetCustomerByID(_ context.Context, id int64) (*entities.Customer, error) {
+	return &entities.Customer{ID: id, Name: "Test"}, nil
+}
+
+func (routerCustomerStub) UpdateCustomer(_ context.Context, id int64, _ map[string]any) (*entities.Customer, error) {
+	return &entities.Customer{ID: id, Name: "Test"}, nil
+}
+
+func (routerCustomerStub) DeleteCustomer(_ context.Context, _ int64) error {
+	return nil
+}
+
+type routerOrderStub struct{}
+
+func (routerOrderStub) CreateOrder(_ context.Context, input entities.OrderCreateInput) (*entities.Order, error) {
+	return &entities.Order{ID: 1, Number: "ORD-1", Customer: entities.Customer{ID: input.CustomerID}, Status: entities.OrderStatusNew}, nil
+}
+
+func (routerOrderStub) GetOrders(_ context.Context, _, _ int32, _ *int64, _ *entities.OrderStatus) ([]entities.Order, error) {
 	return []entities.Order{}, nil
 }
 
@@ -45,8 +68,8 @@ func (routerOrderStub) ListOrderItems(_ context.Context, _ int64) ([]entities.Or
 	return []entities.OrderItem{}, nil
 }
 
-func (routerOrderStub) AddOrderItem(_ context.Context, orderID, productID int64) (*entities.OrderItem, error) {
-	return &entities.OrderItem{ID: 1, OrderID: orderID, Product: entities.ProductShort{ID: productID}}, nil
+func (routerOrderStub) AddOrderItem(_ context.Context, orderID, productID int64, quantity float64) (*entities.OrderItem, error) {
+	return &entities.OrderItem{ID: 1, OrderID: orderID, Product: entities.ProductShort{ID: productID}, Quantity: quantity}, nil
 }
 
 func (routerOrderStub) DeleteOrderItem(_ context.Context, _, _ int64) error {
@@ -72,10 +95,12 @@ func TestPublicConfiguratorAndOrderRoutesDoNotRequireAdminAuth(t *testing.T) {
 
 	h := handlers.Handlers{
 		ProductConfigHandler: handlers.NewProductConfigHandlers(routerConfigStub{}),
+		CustomerHandler:      handlers.NewCustomerHandlers(routerCustomerStub{}),
 		OrderHandler:         handlers.NewOrderHandlers(routerOrderStub{}),
 	}
 	api := e.Group("/api")
 	registerProductConfigRouters(api, h)
+	registerCustomerRouters(api, h)
 	registerOrderRouters(api, h)
 
 	cases := []struct {
@@ -86,12 +111,17 @@ func TestPublicConfiguratorAndOrderRoutesDoNotRequireAdminAuth(t *testing.T) {
 	}{
 		{http.MethodGet, "/api/products/1/config", "", http.StatusOK},
 		{http.MethodPost, "/api/products/1/variants", `{"parameters":{}}`, http.StatusCreated},
-		{http.MethodPost, "/api/orders", "", http.StatusCreated},
+		{http.MethodGet, "/api/customers", "", http.StatusOK},
+		{http.MethodPost, "/api/customers", `{"name":"ООО Бар"}`, http.StatusCreated},
+		{http.MethodGet, "/api/customers/1", "", http.StatusOK},
+		{http.MethodPatch, "/api/customers/1", `{"contact":"a@b.ru"}`, http.StatusOK},
+		{http.MethodDelete, "/api/customers/1", "", http.StatusNoContent},
+		{http.MethodPost, "/api/orders", `{"customer_id":1}`, http.StatusCreated},
 		{http.MethodGet, "/api/orders", "", http.StatusOK},
 		{http.MethodGet, "/api/orders/1", "", http.StatusOK},
 		{http.MethodDelete, "/api/orders/1", "", http.StatusNoContent},
 		{http.MethodGet, "/api/orders/1/items", "", http.StatusOK},
-		{http.MethodPost, "/api/orders/1/items", `{"product_id":20}`, http.StatusCreated},
+		{http.MethodPost, "/api/orders/1/items", `{"product_id":20,"quantity":2.5}`, http.StatusCreated},
 		{http.MethodDelete, "/api/orders/1/items/1", "", http.StatusNoContent},
 	}
 

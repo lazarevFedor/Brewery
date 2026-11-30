@@ -11,6 +11,25 @@
       },
       {
         "$ref": "#/components/parameters/Limit"
+      },
+      {
+        "name": "customer_id",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "description": "Фильтр по идентификатору покупателя"
+      },
+      {
+        "name": "status",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "$ref": "#/components/schemas/OrderStatus"
+        },
+        "description": "Фильтр по статусу заказа"
       }
     ],
     "responses": {
@@ -40,8 +59,18 @@
       "Orders"
     ],
     "summary": "Create a new order",
-    "description": "Создаёт новый пустой заказ пользователя, в который затем добавляются финальные изделия (simple или variant).",
+    "description": "Создаёт новый заказ для указанного покупателя. Номер (number) и статус (new) назначаются сервером.",
     "operationId": "createOrder",
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/OrderCreate"
+          }
+        }
+      }
+    },
     "responses": {
       "201": {
         "description": "Созданный заказ",
@@ -52,6 +81,12 @@
             }
           }
         }
+      },
+      "400": {
+        "$ref": "#/components/responses/400_bad_request"
+      },
+      "404": {
+        "$ref": "#/components/responses/404_not_found"
       },
       "500": {
         "$ref": "#/components/responses/500_internal_server_error"

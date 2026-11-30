@@ -4,7 +4,8 @@
     "id",
     "order_id",
     "product",
-    "price"
+    "quantity",
+    "unit_price"
   ],
   "properties": {
     "id": {
@@ -18,11 +19,19 @@
     "product": {
       "$ref": "#/components/schemas/ProductShort"
     },
-    "price": {
+    "quantity": {
+      "type": "number",
+      "format": "double",
+      "exclusiveMinimum": true,
+      "minimum": 0,
+      "description": "Количество единиц изделия",
+      "example": 5.5
+    },
+    "unit_price": {
       "type": "number",
       "format": "double",
       "minimum": 0,
-      "description": "Финальная цена изделия в позиции заказа",
+      "description": "Цена за единицу изделия, вычисляемая на сервере",
       "example": 150.0
     }
   }

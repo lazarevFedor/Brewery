@@ -2,7 +2,11 @@
   "type": "object",
   "required": [
     "id",
-    "price",
+    "number",
+    "customer",
+    "status",
+    "created_at",
+    "total_price",
     "items"
   ],
   "properties": {
@@ -10,12 +14,38 @@
       "type": "integer",
       "example": 1
     },
-    "price": {
+    "number": {
+      "type": "string",
+      "description": "Уникальный номер заказа, генерируемый сервером",
+      "example": "ORD-2026-0001"
+    },
+    "customer": {
+      "$ref": "#/components/schemas/Customer"
+    },
+    "status": {
+      "$ref": "#/components/schemas/OrderStatus"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "example": "2026-12-01T01:20:00Z"
+    },
+    "due_date": {
+      "type": "string",
+      "format": "date",
+      "nullable": true,
+      "example": "2026-12-10"
+    },
+    "comment": {
+      "type": "string",
+      "example": "Доставка ко входу со двора"
+    },
+    "total_price": {
       "type": "number",
       "format": "double",
       "minimum": 0,
-      "description": "Суммарная стоимость заказа",
-      "example": 150.0
+      "description": "Полная стоимость заказа (сумма quantity * unit_price по всем позициям)",
+      "example": 825.0
     },
     "items": {
       "type": "array",

@@ -30,6 +30,7 @@ type productShortResponse struct {
 	ID             int64                `json:"id"`
 	Name           string               `json:"name"`
 	Kind           entities.ProductKind `json:"kind,omitempty"`
+	TemplateID     *int64               `json:"template_id,omitempty"`
 	Class          *classShortResponse  `json:"class,omitempty"`
 	Units          string               `json:"units,omitempty"`
 	Price          float64              `json:"price"`
@@ -42,6 +43,7 @@ func newProductShortResponse(p entities.ProductShort) productShortResponse {
 		ID:             p.ID,
 		Name:           p.Name,
 		Kind:           p.Kind,
+		TemplateID:     p.TemplateID,
 		Units:          p.Unit,
 		Price:          p.Price,
 		IsPurchased:    p.IsPurchased,
@@ -59,6 +61,7 @@ func newProductShortFromProduct(p entities.Product) productShortResponse {
 		ID:             p.ID,
 		Name:           p.Name,
 		Kind:           p.Kind,
+		TemplateID:     p.TemplateID,
 		Units:          p.Unit,
 		Price:          p.Price,
 		IsPurchased:    p.IsPurchased,

@@ -8,6 +8,12 @@
     "kind": {
       "$ref": "#/components/schemas/ProductKind"
     },
+    "template_id": {
+      "type": "integer",
+      "minimum": 1,
+      "nullable": true,
+      "description": "Необязательный идентификатор шаблона изделия"
+    },
     "is_final_product": {
       "type": "boolean",
       "description": "Флаг, указывающий, является ли изделие конечным готовым продуктом (true), а не базовым материалом или полуфабрикатом в переходном состоянии (false)",

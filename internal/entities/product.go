@@ -25,6 +25,7 @@ type ProductShort struct {
 	ID             int64       `json:"id"`
 	Name           string      `json:"name"`
 	Kind           ProductKind `json:"kind,omitempty"`
+	TemplateID     *int64      `json:"template_id,omitempty"`
 	Class          *ClassShort `json:"class,omitempty"`
 	Unit           string      `json:"units,omitempty"`
 	Price          float64     `json:"price"`
@@ -42,6 +43,7 @@ type Product struct {
 	ID                     int64                                `json:"id" info:"ID записи в базе данных"`
 	Name                   string                               `json:"name" info:"Название изделия"`
 	Kind                   ProductKind                          `json:"kind,omitempty" info:"Тип изделия (simple, template, variant)"`
+	TemplateID             *int64                               `json:"template_id,omitempty" info:"ID шаблона изделия"`
 	ProdClass              Class                                `json:"class" info:"Информация о классе изделия"`
 	BaseID                 int64                                `json:"base_id,omitempty" info:"ID базового изделия"`
 	BaseProduct            *ProductShort                        `json:"base_product,omitempty"`

@@ -4,7 +4,10 @@ import (
 	"Brewery/internal/apperrors"
 	"Brewery/internal/entities"
 	"context"
+	"math"
 	"net/http"
+	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
@@ -12,13 +15,13 @@ import (
 
 // OrderService определяет бизнес-логику управления заказами и их позициями.
 type OrderService interface {
-	// CreateOrder создает новый пустой заказ.
-	CreateOrder(ctx context.Context) (*entities.Order, error)
+	// CreateOrder создает новый заказ для указанного покупателя.
+	CreateOrder(ctx context.Context, input entities.OrderCreateInput) (*entities.Order, error)
 
-	// GetOrders возвращает список заказов с учетом пагинации.
-	GetOrders(ctx context.Context, limit, offset int32) ([]entities.Order, error)
+	// GetOrders возвращает список заказов с учетом пагинации и необязательных фильтров.
+	GetOrders(ctx context.Context, limit, offset int32, customerID *int64, status *entities.OrderStatus) ([]entities.Order, error)
 
-	// GetOrderByID возвращает заказ по ID вместе с его позициями.
+	// GetOrderByID возвращает заказ по ID вместе с покупателем, позициями и итоговой ценой.
 	GetOrderByID(ctx context.Context, id int64) (*entities.Order, error)
 
 	// DeleteOrder удаляет заказ по ID.
@@ -27,8 +30,8 @@ type OrderService interface {
 	// ListOrderItems возвращает список позиций указанного заказа.
 	ListOrderItems(ctx context.Context, orderID int64) ([]entities.OrderItem, error)
 
-	// AddOrderItem добавляет финальное изделие (simple или variant) в заказ.
-	AddOrderItem(ctx context.Context, orderID, productID int64) (*entities.OrderItem, error)
+	// AddOrderItem добавляет финальное изделие (simple или variant) в заказ с указанным количеством.
+	AddOrderItem(ctx context.Context, orderID, productID int64, quantity float64) (*entities.OrderItem, error)
 
 	// DeleteOrderItem удаляет позицию из заказа.
 	DeleteOrderItem(ctx context.Context, orderID, itemID int64) error
@@ -58,29 +61,52 @@ type OrderHandlers interface {
 	DeleteOrderItem(c *gin.Context)
 }
 
+type createOrderRequest struct {
+	CustomerID int64   `json:"customer_id"`
+	DueDate    *string `json:"due_date"`
+	Comment    string  `json:"comment"`
+}
+
+func (r createOrderRequest) toInput() entities.OrderCreateInput {
+	return entities.OrderCreateInput{
+		CustomerID: r.CustomerID,
+		DueDate:    r.DueDate,
+		Comment:    strings.TrimSpace(r.Comment),
+	}
+}
+
 type addOrderItemRequest struct {
-	ProductID int64 `json:"product_id"`
+	ProductID int64   `json:"product_id"`
+	Quantity  float64 `json:"quantity"`
 }
 
 type orderItemResponse struct {
-	ID      int64                `json:"id"`
-	OrderID int64                `json:"order_id"`
-	Product productShortResponse `json:"product"`
-	Price   float64              `json:"price"`
+	ID        int64                `json:"id"`
+	OrderID   int64                `json:"order_id"`
+	Product   productShortResponse `json:"product"`
+	Quantity  float64              `json:"quantity"`
+	UnitPrice float64              `json:"unit_price"`
 }
 
 type orderResponse struct {
-	ID    int64               `json:"id"`
-	Price float64             `json:"price"`
-	Items []orderItemResponse `json:"items"`
+	ID         int64                `json:"id"`
+	Number     string               `json:"number"`
+	Customer   customerResponse     `json:"customer"`
+	Status     entities.OrderStatus `json:"status"`
+	CreatedAt  time.Time            `json:"created_at"`
+	DueDate    *string              `json:"due_date,omitempty"`
+	Comment    string               `json:"comment,omitempty"`
+	TotalPrice float64              `json:"total_price"`
+	Items      []orderItemResponse  `json:"items"`
 }
 
 func newOrderItemResponse(item entities.OrderItem) orderItemResponse {
 	return orderItemResponse{
-		ID:      item.ID,
-		OrderID: item.OrderID,
-		Product: newProductShortResponse(item.Product),
-		Price:   item.Price,
+		ID:        item.ID,
+		OrderID:   item.OrderID,
+		Product:   newProductShortResponse(item.Product),
+		Quantity:  item.Quantity,
+		UnitPrice: item.UnitPrice,
 	}
 }
 
@@ -94,9 +120,15 @@ func newOrderItemsResponse(items []entities.OrderItem) []orderItemResponse {
 
 func newOrderResponse(order entities.Order) orderResponse {
 	return orderResponse{
-		ID:    order.ID,
-		Price: order.Price,
-		Items: newOrderItemsResponse(order.Items),
+		ID:         order.ID,
+		Number:     order.Number,
+		Customer:   newCustomerResponse(order.Customer),
+		Status:     order.Status,
+		CreatedAt:  order.CreatedAt,
+		DueDate:    order.DueDate,
+		Comment:    order.Comment,
+		TotalPrice: order.TotalPrice,
+		Items:      newOrderItemsResponse(order.Items),
 	}
 }
 
@@ -124,7 +156,22 @@ func (h *orderHandlers) CreateOrder(c *gin.Context) {
 		return
 	}
 
-	created, err := h.uc.CreateOrder(c.Request.Context())
+	var req createOrderRequest
+	if !bindJSON(c, &req) {
+		return
+	}
+	if req.CustomerID <= 0 {
+		writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "customer_id must be positive")
+		return
+	}
+	if req.DueDate != nil {
+		if _, parseErr := time.Parse("2006-01-02", *req.DueDate); parseErr != nil {
+			writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "due_date must be in YYYY-MM-DD format")
+			return
+		}
+	}
+
+	created, err := h.uc.CreateOrder(c.Request.Context(), req.toInput())
 	if err != nil {
 		handleError(c, log, "failed to create order", err)
 		return
@@ -151,7 +198,27 @@ func (h *orderHandlers) ListOrders(c *gin.Context) {
 		return
 	}
 
-	orders, err := h.uc.GetOrders(c.Request.Context(), limit, offset)
+	var customerIDPtr *int64
+	rawCustomerID, err := getIDQuery(c, "customer_id", false)
+	if err != nil {
+		badRequest(c, log, apperrors.CodeInvalidParameters, err)
+		return
+	}
+	if rawCustomerID > 0 {
+		customerIDPtr = &rawCustomerID
+	}
+
+	var statusPtr *entities.OrderStatus
+	if rawStatus := c.Query("status"); rawStatus != "" {
+		st := entities.OrderStatus(rawStatus)
+		if !st.Valid() {
+			writeError(c, http.StatusBadRequest, apperrors.CodeInvalidParameters, "invalid status")
+			return
+		}
+		statusPtr = &st
+	}
+
+	orders, err := h.uc.GetOrders(c.Request.Context(), limit, offset, customerIDPtr, statusPtr)
 	if err != nil {
 		handleError(c, log, "failed to list orders", err)
 		return
@@ -251,8 +318,12 @@ func (h *orderHandlers) AddOrderItem(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "product_id must be positive")
 		return
 	}
+	if req.Quantity <= 0 || math.IsNaN(req.Quantity) || math.IsInf(req.Quantity, 0) {
+		writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "quantity must be a finite positive number")
+		return
+	}
 
-	item, err := h.uc.AddOrderItem(c.Request.Context(), orderID, req.ProductID)
+	item, err := h.uc.AddOrderItem(c.Request.Context(), orderID, req.ProductID, req.Quantity)
 	if err != nil {
 		handleError(c, log, "failed to add order item", err)
 		return

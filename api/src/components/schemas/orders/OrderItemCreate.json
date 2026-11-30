@@ -1,7 +1,8 @@
 {
   "type": "object",
   "required": [
-    "product_id"
+    "product_id",
+    "quantity"
   ],
   "properties": {
     "product_id": {
@@ -9,6 +10,14 @@
       "minimum": 1,
       "description": "Идентификатор финального изделия (is_final_product = true, kind = simple или variant)",
       "example": 42
+    },
+    "quantity": {
+      "type": "number",
+      "format": "double",
+      "exclusiveMinimum": true,
+      "minimum": 0,
+      "description": "Количество единиц изделия (numeric(10,3), > 0)",
+      "example": 5.5
     }
   }
 }

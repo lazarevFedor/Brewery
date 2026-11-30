@@ -27,6 +27,12 @@
           "nullable": true,
           "description": "ID базового изделия, на основе которого создано текущее"
         },
+        "template_id": {
+          "type": "integer",
+          "minimum": 1,
+          "nullable": true,
+          "description": "Необязательный идентификатор шаблона изделия"
+        },
         "amount": {
           "type": "integer"
         },

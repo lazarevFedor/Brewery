@@ -56,6 +56,10 @@
       "description": "Операции, связанные с оборудованием и приборами"
     },
     {
+      "name": "Customers",
+      "description": "Операции, связанные с покупателями (заказчиками)"
+    },
+    {
       "name": "Orders",
       "description": "Операции, связанные с заказами пользователей и позициями заказов"
     }
@@ -166,6 +170,12 @@
     "/range/{id}": {
       "$ref": "./paths/range/range_by_id.json"
     },
+    "/customers": {
+      "$ref": "./paths/customers/customers.json"
+    },
+    "/customers/{id}": {
+      "$ref": "./paths/customers/customer_by_id.json"
+    },
     "/orders": {
       "$ref": "./paths/orders/orders.json"
     },
@@ -264,11 +274,29 @@
       "Order": {
         "$ref": "./components/schemas/orders/Order.json"
       },
+      "OrderCreate": {
+        "$ref": "./components/schemas/orders/OrderCreate.json"
+      },
+      "OrderStatus": {
+        "$ref": "./components/schemas/orders/OrderStatus.json"
+      },
       "OrderItem": {
         "$ref": "./components/schemas/orders/OrderItem.json"
       },
       "OrderItemCreate": {
         "$ref": "./components/schemas/orders/OrderItemCreate.json"
+      },
+      "CustomerBase": {
+        "$ref": "./components/schemas/customers/CustomerBase.json"
+      },
+      "Customer": {
+        "$ref": "./components/schemas/customers/Customer.json"
+      },
+      "CustomerCreate": {
+        "$ref": "./components/schemas/customers/CustomerCreate.json"
+      },
+      "CustomerUpdate": {
+        "$ref": "./components/schemas/customers/CustomerUpdate.json"
       },
       "MaterialBase": {
         "$ref": "./components/schemas/materials/MaterialBase.json"

@@ -21,6 +21,12 @@
     "kind": {
       "$ref": "#/components/schemas/ProductKind"
     },
+    "template_id": {
+      "type": "integer",
+      "minimum": 1,
+      "nullable": true,
+      "description": "Необязательный идентификатор шаблона изделия"
+    },
     "class": {
       "$ref": "#/components/schemas/ClassShort"
     },

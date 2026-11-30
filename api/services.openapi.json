@@ -56,6 +56,10 @@
       "description": "Операции, связанные с оборудованием и приборами"
     },
     {
+      "name": "Customers",
+      "description": "Операции, связанные с покупателями (заказчиками)"
+    },
+    {
       "name": "Orders",
       "description": "Операции, связанные с заказами пользователей и позициями заказов"
     }
@@ -2687,6 +2691,186 @@
         }
       }
     },
+    "/customers": {
+      "get": {
+        "tags": [
+          "Customers"
+        ],
+        "summary": "List customers",
+        "operationId": "listCustomers",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Offset"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список покупателей",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Customer"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400_bad_request"
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Customers"
+        ],
+        "summary": "Create customer",
+        "operationId": "createCustomer",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Покупатель создан",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Customer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400_bad_request"
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          }
+        }
+      }
+    },
+    "/customers/{id}": {
+      "get": {
+        "tags": [
+          "Customers"
+        ],
+        "summary": "Get customer by ID",
+        "operationId": "getCustomer",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Данные покупателя",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Customer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400_bad_request"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_not_found"
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Customers"
+        ],
+        "summary": "Update customer",
+        "operationId": "updateCustomer",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Обновлённый покупатель",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Customer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400_bad_request"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_not_found"
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Customers"
+        ],
+        "summary": "Delete customer",
+        "operationId": "deleteCustomer",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Покупатель удалён"
+          },
+          "400": {
+            "$ref": "#/components/responses/400_bad_request"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_not_found"
+          },
+          "409": {
+            "$ref": "#/components/responses/409_conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          }
+        }
+      }
+    },
     "/orders": {
       "get": {
         "tags": [
@@ -2700,6 +2884,25 @@
           },
           {
             "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "name": "customer_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Фильтр по идентификатору покупателя"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/OrderStatus"
+            },
+            "description": "Фильтр по статусу заказа"
           }
         ],
         "responses": {
@@ -2729,8 +2932,18 @@
           "Orders"
         ],
         "summary": "Create a new order",
-        "description": "Создаёт новый пустой заказ пользователя, в который затем добавляются финальные изделия (simple или variant).",
+        "description": "Создаёт новый заказ для указанного покупателя. Номер (number) и статус (new) назначаются сервером.",
         "operationId": "createOrder",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderCreate"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Созданный заказ",
@@ -2741,6 +2954,12 @@
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/400_bad_request"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_not_found"
           },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
@@ -2851,7 +3070,7 @@
           "Orders"
         ],
         "summary": "Add product to order",
-        "description": "Добавляет финальное изделие (is_final_product=true, kind=simple или variant) в заказ.",
+        "description": "Добавляет финальное изделие (is_final_product=true, kind=simple или variant) в заказ в указанном количестве. unit_price вычисляется сервером.",
         "operationId": "addOrderItem",
         "parameters": [
           {
@@ -3337,6 +3556,12 @@
           "kind": {
             "$ref": "#/components/schemas/ProductKind"
           },
+          "template_id": {
+            "type": "integer",
+            "minimum": 1,
+            "nullable": true,
+            "description": "Необязательный идентификатор шаблона изделия"
+          },
           "is_final_product": {
             "type": "boolean",
             "description": "Флаг, указывающий, является ли изделие конечным готовым продуктом (true), а не базовым материалом или полуфабрикатом в переходном состоянии (false)",
@@ -3504,6 +3729,12 @@
                 "nullable": true,
                 "description": "ID базового изделия, на основе которого создано текущее"
               },
+              "template_id": {
+                "type": "integer",
+                "minimum": 1,
+                "nullable": true,
+                "description": "Необязательный идентификатор шаблона изделия"
+              },
               "amount": {
                 "type": "integer"
               },
@@ -3615,6 +3846,12 @@
                 "type": "integer",
                 "nullable": true,
                 "description": "Пропущенное поле или текущий ID сохраняет связь с базовым изделием и состав. Значение null снимает связь и сохраняет состав. При смене базы состав изделия приводится к составу новой базы."
+              },
+              "template_id": {
+                "type": "integer",
+                "minimum": 1,
+                "nullable": true,
+                "description": "Необязательный идентификатор шаблона изделия"
               },
               "amount": {
                 "type": "integer"
@@ -3792,7 +4029,11 @@
         "type": "object",
         "required": [
           "id",
-          "price",
+          "number",
+          "customer",
+          "status",
+          "created_at",
+          "total_price",
           "items"
         ],
         "properties": {
@@ -3800,12 +4041,38 @@
             "type": "integer",
             "example": 1
           },
-          "price": {
+          "number": {
+            "type": "string",
+            "description": "Уникальный номер заказа, генерируемый сервером",
+            "example": "ORD-2026-0001"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/Customer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OrderStatus"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-01T01:20:00Z"
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "example": "2026-12-10"
+          },
+          "comment": {
+            "type": "string",
+            "example": "Доставка ко входу со двора"
+          },
+          "total_price": {
             "type": "number",
             "format": "double",
             "minimum": 0,
-            "description": "Суммарная стоимость заказа",
-            "example": 150.0
+            "description": "Полная стоимость заказа (сумма quantity * unit_price по всем позициям)",
+            "example": 825.0
           },
           "items": {
             "type": "array",
@@ -3816,13 +4083,52 @@
           }
         }
       },
+      "OrderCreate": {
+        "type": "object",
+        "required": [
+          "customer_id"
+        ],
+        "properties": {
+          "customer_id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Идентификатор покупателя (customers.id)",
+            "example": 1
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Желаемая дата готовности заказа (YYYY-MM-DD)",
+            "example": "2026-12-10"
+          },
+          "comment": {
+            "type": "string",
+            "description": "Комментарий к заказу",
+            "example": "Доставка ко входу со двора"
+          }
+        }
+      },
+      "OrderStatus": {
+        "type": "string",
+        "enum": [
+          "new",
+          "confirmed",
+          "in_progress",
+          "completed",
+          "cancelled"
+        ],
+        "description": "Статус заказа",
+        "example": "new"
+      },
       "OrderItem": {
         "type": "object",
         "required": [
           "id",
           "order_id",
           "product",
-          "price"
+          "quantity",
+          "unit_price"
         ],
         "properties": {
           "id": {
@@ -3836,11 +4142,19 @@
           "product": {
             "$ref": "#/components/schemas/ProductShort"
           },
-          "price": {
+          "quantity": {
+            "type": "number",
+            "format": "double",
+            "exclusiveMinimum": true,
+            "minimum": 0,
+            "description": "Количество единиц изделия",
+            "example": 5.5
+          },
+          "unit_price": {
             "type": "number",
             "format": "double",
             "minimum": 0,
-            "description": "Финальная цена изделия в позиции заказа",
+            "description": "Цена за единицу изделия, вычисляемая на сервере",
             "example": 150.0
           }
         }
@@ -3848,7 +4162,8 @@
       "OrderItemCreate": {
         "type": "object",
         "required": [
-          "product_id"
+          "product_id",
+          "quantity"
         ],
         "properties": {
           "product_id": {
@@ -3856,6 +4171,78 @@
             "minimum": 1,
             "description": "Идентификатор финального изделия (is_final_product = true, kind = simple или variant)",
             "example": 42
+          },
+          "quantity": {
+            "type": "number",
+            "format": "double",
+            "exclusiveMinimum": true,
+            "minimum": 0,
+            "description": "Количество единиц изделия (numeric(10,3), > 0)",
+            "example": 5.5
+          }
+        }
+      },
+      "CustomerBase": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Имя или название заказчика (организации)",
+            "example": "ООО Крафт Бар"
+          },
+          "contact": {
+            "type": "string",
+            "description": "Контактная информация (телефон, email)",
+            "example": "+7 (999) 123-45-67"
+          }
+        }
+      },
+      "Customer": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CustomerBase"
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "example": 1
+              }
+            }
+          }
+        ]
+      },
+      "CustomerCreate": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CustomerBase"
+          },
+          {
+            "type": "object",
+            "required": [
+              "name"
+            ]
+          }
+        ]
+      },
+      "CustomerUpdate": {
+        "type": "object",
+        "description": "Обновляет переданные поля покупателя. Обновление id не допускается.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "example": "ООО Новый Бар"
+          },
+          "contact": {
+            "type": "string",
+            "nullable": true,
+            "example": "order@newbar.ru"
           }
         }
       },
@@ -4734,6 +5121,12 @@
           },
           "kind": {
             "$ref": "#/components/schemas/ProductKind"
+          },
+          "template_id": {
+            "type": "integer",
+            "minimum": 1,
+            "nullable": true,
+            "description": "Необязательный идентификатор шаблона изделия"
           },
           "class": {
             "$ref": "#/components/schemas/ClassShort"

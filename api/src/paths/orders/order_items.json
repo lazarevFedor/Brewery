@@ -40,7 +40,7 @@
       "Orders"
     ],
     "summary": "Add product to order",
-    "description": "Добавляет финальное изделие (is_final_product=true, kind=simple или variant) в заказ.",
+    "description": "Добавляет финальное изделие (is_final_product=true, kind=simple или variant) в заказ в указанном количестве. unit_price вычисляется сервером.",
     "operationId": "addOrderItem",
     "parameters": [
       {

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 )
@@ -80,26 +81,33 @@ func (s *stubProductConfigService) CreateProductVariant(_ context.Context, templ
 }
 
 type stubOrderService struct {
-	order         *entities.Order
-	orders        []entities.Order
-	item          *entities.OrderItem
-	items         []entities.OrderItem
-	err           error
-	gotOrderID    int64
-	gotProductID  int64
-	gotItemID     int64
-	gotLimit      int32
-	gotOffset     int32
-	deletedCalled bool
+	order           *entities.Order
+	orders          []entities.Order
+	item            *entities.OrderItem
+	items           []entities.OrderItem
+	err             error
+	gotOrderInput   entities.OrderCreateInput
+	gotOrderID      int64
+	gotProductID    int64
+	gotQuantity     float64
+	gotItemID       int64
+	gotLimit        int32
+	gotOffset       int32
+	gotFilterCustID *int64
+	gotFilterStatus *entities.OrderStatus
+	deletedCalled   bool
 }
 
-func (s *stubOrderService) CreateOrder(_ context.Context) (*entities.Order, error) {
+func (s *stubOrderService) CreateOrder(_ context.Context, input entities.OrderCreateInput) (*entities.Order, error) {
+	s.gotOrderInput = input
 	return s.order, s.err
 }
 
-func (s *stubOrderService) GetOrders(_ context.Context, limit, offset int32) ([]entities.Order, error) {
+func (s *stubOrderService) GetOrders(_ context.Context, limit, offset int32, customerID *int64, status *entities.OrderStatus) ([]entities.Order, error) {
 	s.gotLimit = limit
 	s.gotOffset = offset
+	s.gotFilterCustID = customerID
+	s.gotFilterStatus = status
 	return s.orders, s.err
 }
 
@@ -119,15 +127,55 @@ func (s *stubOrderService) ListOrderItems(_ context.Context, orderID int64) ([]e
 	return s.items, s.err
 }
 
-func (s *stubOrderService) AddOrderItem(_ context.Context, orderID, productID int64) (*entities.OrderItem, error) {
+func (s *stubOrderService) AddOrderItem(_ context.Context, orderID, productID int64, quantity float64) (*entities.OrderItem, error) {
 	s.gotOrderID = orderID
 	s.gotProductID = productID
+	s.gotQuantity = quantity
 	return s.item, s.err
 }
 
 func (s *stubOrderService) DeleteOrderItem(_ context.Context, orderID, itemID int64) error {
 	s.gotOrderID = orderID
 	s.gotItemID = itemID
+	s.deletedCalled = true
+	return s.err
+}
+
+type stubCustomerService struct {
+	customer      *entities.Customer
+	customers     []entities.Customer
+	created       entities.Customer
+	updated       map[string]any
+	err           error
+	gotID         int64
+	deletedCalled bool
+}
+
+func (s *stubCustomerService) CreateCustomer(_ context.Context, customer entities.Customer) (*entities.Customer, error) {
+	s.created = customer
+	if s.err != nil {
+		return nil, s.err
+	}
+	return s.customer, nil
+}
+
+func (s *stubCustomerService) GetCustomers(_ context.Context, _, _ int32) ([]entities.Customer, error) {
+	return s.customers, s.err
+}
+
+func (s *stubCustomerService) GetCustomerByID(_ context.Context, id int64) (*entities.Customer, error) {
+	s.gotID = id
+	return s.customer, s.err
+}
+
+func (s *stubCustomerService) UpdateCustomer(_ context.Context, id int64, updates map[string]any) (*entities.Customer, error) {
+	s.gotID = id
+	s.updated = updates
+	return s.customer, s.err
+}
+
+func (s *stubCustomerService) DeleteCustomer(_ context.Context, id int64) error {
+	s.gotID = id
 	s.deletedCalled = true
 	return s.err
 }
@@ -245,6 +293,7 @@ func TestProductKindHandlers(t *testing.T) {
 			"kind":             "template",
 			"name":             "Светлый эль с сухим охмелением",
 			"class_id":         7,
+			"template_id":      12,
 			"is_final_product": true,
 			"parameters": map[string]any{
 				"batch_volume_l": 500,
@@ -258,12 +307,18 @@ func TestProductKindHandlers(t *testing.T) {
 		if recTpl.Code != http.StatusCreated {
 			t.Fatalf("expected 201 for template with configurable_parameters, got %d: %s", recTpl.Code, recTpl.Body.String())
 		}
+		if svc.createdProduct.TemplateID == nil || *svc.createdProduct.TemplateID != 12 {
+			t.Fatalf("expected TemplateID=12, got %v", svc.createdProduct.TemplateID)
+		}
 		if !svc.createdProduct.ConfigurableParameters["hop_profile"].Required || svc.createdProduct.ConfigurableParameters["second_hop_addition_g"].Required {
 			t.Fatalf("unexpected configurable_parameters parsed: %+v", svc.createdProduct.ConfigurableParameters)
 		}
 		var tplResp map[string]any
 		if err := json.Unmarshal(recTpl.Body.Bytes(), &tplResp); err != nil {
 			t.Fatalf("unmarshal template response: %v", err)
+		}
+		if tplResp["template_id"].(float64) != 12 {
+			t.Fatalf("expected template_id=12 in response, got %v", tplResp["template_id"])
 		}
 		confOut := tplResp["configurable_parameters"].(map[string]any)
 		if !confOut["hop_profile"].(map[string]any)["required"].(bool) || confOut["second_hop_addition_g"].(map[string]any)["required"].(bool) {
@@ -450,8 +505,68 @@ func TestProductConfigHandlers(t *testing.T) {
 	})
 }
 
+func TestCustomerHandlers(t *testing.T) {
+	svc := &stubCustomerService{
+		customer: &entities.Customer{
+			ID:      1,
+			Name:    "ООО Крафт Бар",
+			Contact: "+7 (999) 123-45-67",
+		},
+		customers: []entities.Customer{
+			{ID: 1, Name: "ООО Крафт Бар", Contact: "+7 (999) 123-45-67"},
+		},
+	}
+	h := NewCustomerHandlers(svc)
+	r := newTestGinEngine(t)
+	r.POST("/api/customers", h.CreateCustomer)
+	r.GET("/api/customers", h.ListCustomers)
+	r.GET("/api/customers/:id", h.GetCustomer)
+	r.PATCH("/api/customers/:id", h.UpdateCustomer)
+	r.DELETE("/api/customers/:id", h.DeleteCustomer)
+
+	recBad := performJSONRequest(t, r, http.MethodPost, "/api/customers", map[string]any{"name": "   "})
+	if recBad.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for empty name, got %d", recBad.Code)
+	}
+
+	recCreate := performJSONRequest(t, r, http.MethodPost, "/api/customers", map[string]any{
+		"name":    "ООО Крафт Бар",
+		"contact": "+7 (999) 123-45-67",
+	})
+	if recCreate.Code != http.StatusCreated || svc.created.Name != "ООО Крафт Бар" {
+		t.Fatalf("unexpected CreateCustomer result: code=%d created=%+v", recCreate.Code, svc.created)
+	}
+
+	recList := performJSONRequest(t, r, http.MethodGet, "/api/customers?limit=10&offset=0", nil)
+	if recList.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", recList.Code)
+	}
+
+	recGet := performJSONRequest(t, r, http.MethodGet, "/api/customers/1", nil)
+	if recGet.Code != http.StatusOK || svc.gotID != 1 {
+		t.Fatalf("expected 200, got %d", recGet.Code)
+	}
+
+	recPatchBadID := performJSONRequest(t, r, http.MethodPatch, "/api/customers/1", map[string]any{"id": 5})
+	if recPatchBadID.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 when updating id, got %d", recPatchBadID.Code)
+	}
+
+	recPatchOK := performJSONRequest(t, r, http.MethodPatch, "/api/customers/1", map[string]any{"contact": "new@bar.ru"})
+	if recPatchOK.Code != http.StatusOK || svc.updated["contact"] != "new@bar.ru" {
+		t.Fatalf("unexpected UpdateCustomer: code=%d updates=%+v", recPatchOK.Code, svc.updated)
+	}
+
+	recDel := performJSONRequest(t, r, http.MethodDelete, "/api/customers/1", nil)
+	if recDel.Code != http.StatusNoContent || !svc.deletedCalled {
+		t.Fatalf("expected 204, got %d", recDel.Code)
+	}
+}
+
 func TestOrderHandlers(t *testing.T) {
 	parentID := int64(1)
+	dueDate := "2026-12-10"
+	createdAt := time.Date(2026, 12, 1, 1, 20, 0, 0, time.UTC)
 	productShort := entities.ProductShort{
 		ID:             77,
 		Name:           "Пиво Светлое",
@@ -461,18 +576,37 @@ func TestOrderHandlers(t *testing.T) {
 		Price:          135,
 		IsFinalProduct: true,
 	}
+	customer := entities.Customer{
+		ID:      1,
+		Name:    "ООО Крафт Бар",
+		Contact: "+7 (999) 123-45-67",
+	}
 
 	t.Run("CreateOrder, ListOrders, GetOrder and DeleteOrder", func(t *testing.T) {
 		svc := &stubOrderService{
 			order: &entities.Order{
-				ID:    1,
-				Price: 135,
+				ID:         1,
+				Number:     "ORD-2026-0001",
+				Customer:   customer,
+				Status:     entities.OrderStatusNew,
+				CreatedAt:  createdAt,
+				DueDate:    &dueDate,
+				Comment:    "Доставка",
+				TotalPrice: 675,
 				Items: []entities.OrderItem{
-					{ID: 10, OrderID: 1, Product: productShort, Price: 135},
+					{ID: 10, OrderID: 1, Product: productShort, Quantity: 5, UnitPrice: 135},
 				},
 			},
 			orders: []entities.Order{
-				{ID: 1, Price: 135, Items: []entities.OrderItem{}},
+				{
+					ID:         1,
+					Number:     "ORD-2026-0001",
+					Customer:   customer,
+					Status:     entities.OrderStatusNew,
+					CreatedAt:  createdAt,
+					TotalPrice: 675,
+					Items:      []entities.OrderItem{},
+				},
 			},
 		}
 		h := NewOrderHandlers(svc)
@@ -482,14 +616,41 @@ func TestOrderHandlers(t *testing.T) {
 		r.GET("/api/orders/:id", h.GetOrder)
 		r.DELETE("/api/orders/:id", h.DeleteOrder)
 
-		recCreate := performJSONRequest(t, r, http.MethodPost, "/api/orders", nil)
+		recBadCust := performJSONRequest(t, r, http.MethodPost, "/api/orders", map[string]any{
+			"customer_id": 0,
+		})
+		if recBadCust.Code != http.StatusBadRequest {
+			t.Fatalf("expected 400 for non-positive customer_id, got %d", recBadCust.Code)
+		}
+
+		recBadDate := performJSONRequest(t, r, http.MethodPost, "/api/orders", map[string]any{
+			"customer_id": 1,
+			"due_date":    "01-12-2026",
+		})
+		if recBadDate.Code != http.StatusBadRequest {
+			t.Fatalf("expected 400 for invalid due_date, got %d", recBadDate.Code)
+		}
+
+		recCreate := performJSONRequest(t, r, http.MethodPost, "/api/orders", map[string]any{
+			"customer_id": 1,
+			"due_date":    "2026-12-10",
+			"comment":     "Доставка",
+		})
 		if recCreate.Code != http.StatusCreated {
 			t.Fatalf("expected 201, got %d: %s", recCreate.Code, recCreate.Body.String())
 		}
+		if svc.gotOrderInput.CustomerID != 1 || svc.gotOrderInput.DueDate == nil || *svc.gotOrderInput.DueDate != "2026-12-10" {
+			t.Fatalf("unexpected CreateOrder input: %+v", svc.gotOrderInput)
+		}
 
-		recList := performJSONRequest(t, r, http.MethodGet, "/api/orders?limit=20&offset=5", nil)
-		if recList.Code != http.StatusOK || svc.gotLimit != 20 || svc.gotOffset != 5 {
-			t.Fatalf("unexpected list result: code=%d limit=%d offset=%d", recList.Code, svc.gotLimit, svc.gotOffset)
+		recBadStatus := performJSONRequest(t, r, http.MethodGet, "/api/orders?status=unknown", nil)
+		if recBadStatus.Code != http.StatusBadRequest {
+			t.Fatalf("expected 400 for invalid status filter, got %d", recBadStatus.Code)
+		}
+
+		recList := performJSONRequest(t, r, http.MethodGet, "/api/orders?limit=20&offset=5&customer_id=1&status=new", nil)
+		if recList.Code != http.StatusOK || svc.gotLimit != 20 || svc.gotOffset != 5 || *svc.gotFilterCustID != 1 || *svc.gotFilterStatus != entities.OrderStatusNew {
+			t.Fatalf("unexpected list result: code=%d limit=%d offset=%d cust=%v status=%v", recList.Code, svc.gotLimit, svc.gotOffset, svc.gotFilterCustID, svc.gotFilterStatus)
 		}
 
 		recGet := performJSONRequest(t, r, http.MethodGet, "/api/orders/1", nil)
@@ -500,10 +661,17 @@ func TestOrderHandlers(t *testing.T) {
 		if err := json.Unmarshal(recGet.Body.Bytes(), &orderBody); err != nil {
 			t.Fatalf("unmarshal order: %v", err)
 		}
+		if orderBody["number"] != "ORD-2026-0001" || orderBody["status"] != "new" || orderBody["total_price"].(float64) != 675 {
+			t.Fatalf("unexpected order fields: %+v", orderBody)
+		}
+		custObj := orderBody["customer"].(map[string]any)
+		if custObj["id"].(float64) != 1 || custObj["name"] != "ООО Крафт Бар" {
+			t.Fatalf("unexpected customer object: %+v", custObj)
+		}
 		item := orderBody["items"].([]any)[0].(map[string]any)
 		prod := item["product"].(map[string]any)
-		if prod["id"].(float64) != 77 || prod["kind"] != "variant" {
-			t.Fatalf("expected nested ProductShort in order item, got %+v", prod)
+		if prod["id"].(float64) != 77 || prod["kind"] != "variant" || item["quantity"].(float64) != 5 || item["unit_price"].(float64) != 135 {
+			t.Fatalf("expected nested ProductShort, quantity, unit_price in order item, got %+v", item)
 		}
 
 		recDel := performJSONRequest(t, r, http.MethodDelete, "/api/orders/1", nil)
@@ -512,16 +680,17 @@ func TestOrderHandlers(t *testing.T) {
 		}
 	})
 
-	t.Run("AddOrderItem validates product_id and returns enriched OrderItem", func(t *testing.T) {
+	t.Run("AddOrderItem validates product_id and quantity, returns enriched OrderItem", func(t *testing.T) {
 		svc := &stubOrderService{
 			item: &entities.OrderItem{
-				ID:      10,
-				OrderID: 1,
-				Product: productShort,
-				Price:   135,
+				ID:        10,
+				OrderID:   1,
+				Product:   productShort,
+				Quantity:  5.5,
+				UnitPrice: 135,
 			},
 			items: []entities.OrderItem{
-				{ID: 10, OrderID: 1, Product: productShort, Price: 135},
+				{ID: 10, OrderID: 1, Product: productShort, Quantity: 5.5, UnitPrice: 135},
 			},
 		}
 		h := NewOrderHandlers(svc)
@@ -532,19 +701,29 @@ func TestOrderHandlers(t *testing.T) {
 
 		recBad := performJSONRequest(t, r, http.MethodPost, "/api/orders/1/items", map[string]any{
 			"product_id": 0,
+			"quantity":   2,
 		})
 		if recBad.Code != http.StatusBadRequest {
 			t.Fatalf("expected 400 for non-positive product_id, got %d", recBad.Code)
 		}
 
+		recBadQty := performJSONRequest(t, r, http.MethodPost, "/api/orders/1/items", map[string]any{
+			"product_id": 77,
+			"quantity":   0,
+		})
+		if recBadQty.Code != http.StatusBadRequest {
+			t.Fatalf("expected 400 for non-positive quantity, got %d", recBadQty.Code)
+		}
+
 		recAdd := performJSONRequest(t, r, http.MethodPost, "/api/orders/1/items", map[string]any{
 			"product_id": 77,
+			"quantity":   5.5,
 		})
 		if recAdd.Code != http.StatusCreated {
 			t.Fatalf("expected 201, got %d: %s", recAdd.Code, recAdd.Body.String())
 		}
-		if svc.gotOrderID != 1 || svc.gotProductID != 77 {
-			t.Fatalf("unexpected AddOrderItem args: order=%d product=%d", svc.gotOrderID, svc.gotProductID)
+		if svc.gotOrderID != 1 || svc.gotProductID != 77 || svc.gotQuantity != 5.5 {
+			t.Fatalf("unexpected AddOrderItem args: order=%d product=%d qty=%v", svc.gotOrderID, svc.gotProductID, svc.gotQuantity)
 		}
 		var itemBody map[string]any
 		if err := json.Unmarshal(recAdd.Body.Bytes(), &itemBody); err != nil {
@@ -553,8 +732,8 @@ func TestOrderHandlers(t *testing.T) {
 		if _, hasBareProductID := itemBody["product_id"]; hasBareProductID {
 			t.Fatalf("unexpected bare product_id in response: %s", recAdd.Body.String())
 		}
-		if itemBody["product"].(map[string]any)["kind"] != "variant" {
-			t.Fatalf("unexpected product in itemBody: %+v", itemBody)
+		if itemBody["product"].(map[string]any)["kind"] != "variant" || itemBody["unit_price"].(float64) != 135 || itemBody["quantity"].(float64) != 5.5 {
+			t.Fatalf("unexpected itemBody: %+v", itemBody)
 		}
 
 		recItems := performJSONRequest(t, r, http.MethodGet, "/api/orders/1/items", nil)
@@ -570,6 +749,7 @@ func TestOrderHandlers(t *testing.T) {
 		svc.err = apperrors.Validation("only final simple or variant products can be ordered", nil)
 		recErr := performJSONRequest(t, r, http.MethodPost, "/api/orders/1/items", map[string]any{
 			"product_id": 5,
+			"quantity":   1,
 		})
 		if recErr.Code != http.StatusUnprocessableEntity {
 			t.Fatalf("expected 422 on validation error, got %d", recErr.Code)

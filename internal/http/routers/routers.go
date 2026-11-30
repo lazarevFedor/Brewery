@@ -28,6 +28,7 @@ func RegisterRouters(e *gin.Engine, h handlers.Handlers) {
 	registerEquipmentRouters(api, admin, h)
 	registerOperationRouters(api, admin, h)
 	registerProductConfigRouters(api, h)
+	registerCustomerRouters(api, h)
 	registerOrderRouters(api, h)
 
 	e.GET("/metrics", gin.WrapH(promhttp.Handler()))
@@ -140,6 +141,17 @@ func registerProductConfigRouters(api *gin.RouterGroup, h handlers.Handlers) {
 	}
 	api.GET("/products/:id/config", h.ProductConfigHandler.GetProductConfig)
 	api.POST("/products/:id/variants", h.ProductConfigHandler.CreateProductVariant)
+}
+
+func registerCustomerRouters(api *gin.RouterGroup, h handlers.Handlers) {
+	if h.CustomerHandler == nil {
+		return
+	}
+	api.GET("/customers", h.CustomerHandler.ListCustomers)
+	api.POST("/customers", h.CustomerHandler.CreateCustomer)
+	api.GET("/customers/:id", h.CustomerHandler.GetCustomer)
+	api.PATCH("/customers/:id", h.CustomerHandler.UpdateCustomer)
+	api.DELETE("/customers/:id", h.CustomerHandler.DeleteCustomer)
 }
 
 func registerOrderRouters(api *gin.RouterGroup, h handlers.Handlers) {
