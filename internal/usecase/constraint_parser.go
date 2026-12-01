@@ -15,7 +15,7 @@ import (
 var constraintToken = regexp.MustCompile(`^(?:[\pL_][\pL\pN_]*|(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?|'(?:[^'\\\r\n]|\\.)*'|"(?:[^"\\\r\n]|\\.)*"|==|!=|<=|>=|.)`)
 
 type constraintParser struct {
-	catalog ConstraintCatalog
+	catalog constraintResolver
 	rest    string
 	token   string
 	depth   int
@@ -25,7 +25,7 @@ func parseConstraint(source string, catalog ConstraintCatalog) (any, error) {
 	if !utf8.ValidString(source) || strings.ContainsRune(source, 0) {
 		return nil, errors.New("expression must contain valid UTF-8 text without NUL")
 	}
-	p := constraintParser{catalog: catalog, rest: source}
+	p := constraintParser{catalog: constraintResolver(catalog), rest: source}
 	p.next()
 	expr, err := p.expression(1)
 	if err != nil {

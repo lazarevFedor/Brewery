@@ -20,6 +20,12 @@ type TemplateConstraint struct {
 	Definition json.RawMessage `json:"definition"`
 }
 
+// ConstraintViolation содержит код и сообщение первого нарушенного правила шаблона.
+type ConstraintViolation struct {
+	RuleCode string `json:"rule_code"`
+	Message  string `json:"message"`
+}
+
 // FunctionArgument задаёт имя и тип формального аргумента функции.
 type FunctionArgument struct {
 	Name            string `json:"name"`
@@ -35,4 +41,13 @@ type ConfigFunction struct {
 	ResultType string             `json:"result_type"`
 	BodySource string             `json:"body_source"`
 	Body       json.RawMessage    `json:"body"`
+}
+
+// ConstraintCatalog содержит фиксированные и конфигурируемые поля итогового шаблона
+// по имени, значения перечислений по ID параметра и зарегистрированные функции по коду.
+type ConstraintCatalog struct {
+	RangeParameters map[string]int64
+	EnumParameters  map[string]int64
+	EnumValues      map[int64][]EnumValue
+	Functions       map[string]ConfigFunction
 }

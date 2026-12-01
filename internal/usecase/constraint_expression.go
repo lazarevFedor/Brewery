@@ -18,7 +18,9 @@ type constraintExpr struct {
 
 type constraintRef map[string]int64
 
-func (c ConstraintCatalog) parameter(name string) (constraintExpr, error) {
+type constraintResolver entities.ConstraintCatalog
+
+func (c constraintResolver) parameter(name string) (constraintExpr, error) {
 	rangeID, isRange := c.RangeParameters[name]
 	enumID, isEnum := c.EnumParameters[name]
 	switch {
@@ -33,7 +35,7 @@ func (c ConstraintCatalog) parameter(name string) (constraintExpr, error) {
 	}
 }
 
-func (c ConstraintCatalog) binary(op string, left, right constraintExpr) (constraintExpr, error) {
+func (c constraintResolver) binary(op string, left, right constraintExpr) (constraintExpr, error) {
 	resultType := "boolean"
 	switch op {
 	case "eq", "ne":
@@ -63,7 +65,7 @@ func (c ConstraintCatalog) binary(op string, left, right constraintExpr) (constr
 	return constraintExpr{typ: resultType, node: []any{op, left.node, right.node}}, nil
 }
 
-func (c ConstraintCatalog) membership(value constraintExpr, items []constraintExpr) (constraintExpr, error) {
+func (c constraintResolver) membership(value constraintExpr, items []constraintExpr) (constraintExpr, error) {
 	if len(items) == 0 {
 		return constraintExpr{}, errors.New("in expects at least one list item")
 	}
@@ -75,7 +77,7 @@ func (c ConstraintCatalog) membership(value constraintExpr, items []constraintEx
 }
 
 // Значение справочника может быть с любой стороны сравнения или в списке in.
-func (c ConstraintCatalog) matchOperands(args []constraintExpr) error {
+func (c constraintResolver) matchOperands(args []constraintExpr) error {
 	expected := args[0]
 	for _, arg := range args {
 		if arg.typ == "enum" {
@@ -101,7 +103,7 @@ func (c ConstraintCatalog) matchOperands(args []constraintExpr) error {
 	return nil
 }
 
-func (c ConstraintCatalog) enumLiteral(enumID int64, literal constraintExpr) (constraintExpr, error) {
+func (c constraintResolver) enumLiteral(enumID int64, literal constraintExpr) (constraintExpr, error) {
 	if enumID == 0 {
 		return constraintExpr{}, errors.New("an enum parameter is required to resolve a literal")
 	}
@@ -142,7 +144,7 @@ func (c ConstraintCatalog) enumLiteral(enumID int64, literal constraintExpr) (co
 	return constraintExpr{typ: "enum", node: constraintRef{"enum_value": matchedID}, enumID: enumID}, nil
 }
 
-func (c ConstraintCatalog) call(name string, args []constraintExpr) (constraintExpr, error) {
+func (c constraintResolver) call(name string, args []constraintExpr) (constraintExpr, error) {
 	if name == "is_set" {
 		if len(args) != 1 {
 			return constraintExpr{}, errors.New("is_set expects one template parameter")

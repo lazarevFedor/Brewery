@@ -1,6 +1,7 @@
 package usecase
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -9,7 +10,39 @@ import (
 	"Brewery/internal/entities"
 )
 
+// ConstraintsRepository предоставляет доступ к правилам шаблонов и библиотеке функций.
+// Для записи экземпляр привязывается к транзакции изменения шаблона, функции или справочника.
+// Проверка правил варианта выполняется в транзакции создания варианта.
 type ConstraintsRepository interface {
+	// GetConstraintCatalog загружает поля шаблона, значения перечислений и функции для компилятора.
+	// При создании и PATCH читает шаблон с учётом изменений параметров в текущей транзакции.
+	GetConstraintCatalog(ctx context.Context, templateID int64) (entities.ConstraintCatalog, error)
+
+	// ListTemplateConstraints загружает правила для редактирования и повторной проверки при изменении шаблона.
+	// Для шаблона без правил возвращает пустой список, при отсутствии шаблона — ошибку поиска.
+	ListTemplateConstraints(ctx context.Context, templateID int64) ([]entities.TemplateConstraint, error)
+
+	// ApplyTemplateConstraints сохраняет Source, Definition и сообщение по коду правила при создании и PATCH.
+	// Обновляет только переданные коды. Значение nil удаляет правило из указанного шаблона.
+	ApplyTemplateConstraints(ctx context.Context, templateID int64, changes map[string]*entities.TemplateConstraint) error
+
+	// ListConfigFunctions загружает функции по кодам для проверки сигнатур и циклов вызовов при компиляции формулы.
+	ListConfigFunctions(ctx context.Context) (map[string]entities.ConfigFunction, error)
+
+	// UpsertConfigFunction сохраняет исходную формулу, тело и сигнатуру по коду. При несовместимости
+	// с зависимыми правилами или функциями возвращает конфликт. Флаг created различает создание и замену.
+	UpsertConfigFunction(ctx context.Context, function entities.ConfigFunction) (created bool, err error)
+
+	// IsParameterReferenced проверяет перед удалением числового или перечисляемого параметра,
+	// используют ли его правила или функции. Тип задаётся entities.RangeParameterType или entities.EnumParameterType.
+	IsParameterReferenced(ctx context.Context, parameterType int, parameterID int64) (bool, error)
+
+	// IsEnumValueReferenced проверяет ссылки на конкретное значение в правилах и функциях перед его удалением.
+	IsEnumValueReferenced(ctx context.Context, enumValueID int64) (bool, error)
+
+	// CheckTemplateConstraints вычисляет в PostgreSQL правила на итоговых значениях параметров при создании варианта.
+	// Возвращает первое нарушение или nil, если проверка пройдена. Ошибка выполнения возвращается отдельно.
+	CheckTemplateConstraints(ctx context.Context, templateID int64, values []entities.ParameterValue) (*entities.ConstraintViolation, error)
 }
 
 // ValidateConstraintInput проверяет заполнение именованного правила перед разбором выражений.
@@ -33,14 +66,8 @@ func ValidateConstraintInput(code string, input entities.ConstraintInput) error 
 	return nil
 }
 
-// ConstraintCatalog содержит фиксированные и конфигурируемые поля итогового шаблона
-// по имени, значения перечислений по ID параметра и зарегистрированные функции по коду.
-type ConstraintCatalog struct {
-	RangeParameters map[string]int64
-	EnumParameters  map[string]int64
-	EnumValues      map[int64][]entities.EnumValue
-	Functions       map[string]entities.ConfigFunction
-}
+// ConstraintCatalog содержит данные справочников для компиляции ограничения.
+type ConstraintCatalog = entities.ConstraintCatalog
 
 // CompileTemplateConstraint проверяет правило и формирует Source и Definition для записи в jsonb.
 func CompileTemplateConstraint(templateID int64, code string, input entities.ConstraintInput, catalog ConstraintCatalog) (*entities.TemplateConstraint, error) {
