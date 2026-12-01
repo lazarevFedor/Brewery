@@ -38,6 +38,7 @@ type enumValue struct {
 	Value       any               `json:"value"`
 	EnumType    entities.EnumType `json:"enum_type"`
 	Position    int               `json:"position"`
+	Price       float64           `json:"price"`
 }
 
 func (v enumValue) toEntity() entities.EnumValue {
@@ -47,6 +48,7 @@ func (v enumValue) toEntity() entities.EnumValue {
 		Value:       v.Value,
 		ValueType:   v.EnumType,
 		Position:    v.Position,
+		Price:       v.Price,
 	}
 }
 
@@ -57,6 +59,7 @@ func enumValueFromEntity(v entities.EnumValue) enumValue {
 		Value:       v.Value,
 		EnumType:    v.ValueType,
 		Position:    v.Position,
+		Price:       v.Price,
 	}
 }
 
@@ -72,6 +75,7 @@ type enumValueResponse struct {
 	Parameter enumValueParameterResponse `json:"parameter"`
 	Value     any                        `json:"value"`
 	Position  int                        `json:"position"`
+	Price     float64                    `json:"price"`
 }
 
 func enumValueResponseFromEntity(v entities.EnumValue) enumValueResponse {
@@ -85,5 +89,6 @@ func enumValueResponseFromEntity(v entities.EnumValue) enumValueResponse {
 		},
 		Value:    v.Value,
 		Position: v.Position,
+		Price:    v.Price,
 	}
 }

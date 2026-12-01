@@ -1,0 +1,27 @@
+{
+  "type": "object",
+  "description": "Значения конфигурируемых параметров шаблона для создания варианта исполнения. Все параметры с required=true обязательны к заполнению, параметры с required=false опциональны.",
+  "properties": {
+    "parameters": {
+      "type": "object",
+      "description": "Values keyed by field_name for template's configurable_parameters. Required configurable parameters must be provided; optional ones may be omitted. Range values must fit min_val..max_val; enum values must belong to allowed parameter values.",
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "number"
+          }
+        ]
+      },
+      "default": {}
+    }
+  },
+  "example": {
+    "parameters": {
+      "hop_profile": "Citra + Mosaic",
+      "dry_hops_g": 250
+    }
+  }
+}

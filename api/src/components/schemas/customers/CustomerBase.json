@@ -1,0 +1,15 @@
+{
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Имя или название заказчика (организации)",
+      "example": "ООО Крафт Бар"
+    },
+    "contact": {
+      "type": "string",
+      "description": "Контактная информация (телефон, email)",
+      "example": "+7 (999) 123-45-67"
+    }
+  }
+}

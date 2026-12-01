@@ -4,7 +4,8 @@
     "id",
     "parameter",
     "value",
-    "position"
+    "position",
+    "price"
   ],
   "properties": {
     "id": {
@@ -48,6 +49,13 @@
     "position": {
       "type": "integer",
       "example": 1
+    },
+    "price": {
+      "type": "number",
+      "format": "double",
+      "minimum": 0,
+      "description": "Стоимость данного значения перечисления",
+      "example": 50.0
     }
   }
 }

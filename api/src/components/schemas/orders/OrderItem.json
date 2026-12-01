@@ -1,0 +1,38 @@
+{
+  "type": "object",
+  "required": [
+    "id",
+    "order_id",
+    "product",
+    "quantity",
+    "unit_price"
+  ],
+  "properties": {
+    "id": {
+      "type": "integer",
+      "example": 10
+    },
+    "order_id": {
+      "type": "integer",
+      "example": 1
+    },
+    "product": {
+      "$ref": "#/components/schemas/ProductShort"
+    },
+    "quantity": {
+      "type": "number",
+      "format": "double",
+      "exclusiveMinimum": true,
+      "minimum": 0,
+      "description": "Количество единиц изделия",
+      "example": 5.5
+    },
+    "unit_price": {
+      "type": "number",
+      "format": "double",
+      "minimum": 0,
+      "description": "Цена за единицу изделия, вычисляемая на сервере",
+      "example": 150.0
+    }
+  }
+}

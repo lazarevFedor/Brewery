@@ -32,10 +32,6 @@
       "description": "Операции, связанные с изделиями"
     },
     {
-      "name": "Configuration",
-      "description": "Ограничения шаблонов изделий и библиотека функций для технолога"
-    },
-    {
       "name": "Materials",
       "description": "Операции, связанные с составом изделия (материалами)"
     },
@@ -58,6 +54,14 @@
     {
       "name": "Equipment",
       "description": "Операции, связанные с оборудованием и приборами"
+    },
+    {
+      "name": "Customers",
+      "description": "Операции, связанные с покупателями (заказчиками)"
+    },
+    {
+      "name": "Orders",
+      "description": "Операции, связанные с заказами пользователей и позициями заказов"
     }
   ],
   "paths": {
@@ -94,11 +98,11 @@
     "/products/{id}": {
       "$ref": "./paths/products/product_by_id.json"
     },
-    "/products/{id}/config/constraints": {
-      "$ref": "./paths/products/product_constraints.json"
+    "/products/{id}/config": {
+      "$ref": "./paths/products/product_config.json"
     },
-    "/config/functions/{code}": {
-      "$ref": "./paths/config/function_by_code.json"
+    "/products/{id}/variants": {
+      "$ref": "./paths/products/product_variants.json"
     },
     "/products/search": {
       "$ref": "./paths/products/search.json"
@@ -165,6 +169,24 @@
     },
     "/range/{id}": {
       "$ref": "./paths/range/range_by_id.json"
+    },
+    "/customers": {
+      "$ref": "./paths/customers/customers.json"
+    },
+    "/customers/{id}": {
+      "$ref": "./paths/customers/customer_by_id.json"
+    },
+    "/orders": {
+      "$ref": "./paths/orders/orders.json"
+    },
+    "/orders/{id}": {
+      "$ref": "./paths/orders/order_by_id.json"
+    },
+    "/orders/{id}/items": {
+      "$ref": "./paths/orders/order_items.json"
+    },
+    "/orders/{id}/items/{item_id}": {
+      "$ref": "./paths/orders/order_item_by_id.json"
     }
   },
   "components": {
@@ -228,6 +250,12 @@
       "ProductBase": {
         "$ref": "./components/schemas/products/ProductBase.json"
       },
+      "ProductKind": {
+        "$ref": "./components/schemas/products/ProductKind.json"
+      },
+      "ConfigurableParameterSpec": {
+        "$ref": "./components/schemas/products/ConfigurableParameterSpec.json"
+      },
       "Product": {
         "$ref": "./components/schemas/products/Product.json"
       },
@@ -237,20 +265,38 @@
       "ProductUpdate": {
         "$ref": "./components/schemas/products/ProductUpdate.json"
       },
-      "ConstraintInput": {
-        "$ref": "./components/schemas/config/ConstraintInput.json"
+      "ProductConfig": {
+        "$ref": "./components/schemas/products/ProductConfig.json"
       },
-      "TemplateConstraintsResponse": {
-        "$ref": "./components/schemas/config/TemplateConstraintsResponse.json"
+      "ProductVariantCreate": {
+        "$ref": "./components/schemas/products/ProductVariantCreate.json"
       },
-      "ConfigValueType": {
-        "$ref": "./components/schemas/config/ConfigValueType.json"
+      "Order": {
+        "$ref": "./components/schemas/orders/Order.json"
       },
-      "FunctionArgument": {
-        "$ref": "./components/schemas/config/FunctionArgument.json"
+      "OrderCreate": {
+        "$ref": "./components/schemas/orders/OrderCreate.json"
       },
-      "ConfigFunctionInput": {
-        "$ref": "./components/schemas/config/ConfigFunctionInput.json"
+      "OrderStatus": {
+        "$ref": "./components/schemas/orders/OrderStatus.json"
+      },
+      "OrderItem": {
+        "$ref": "./components/schemas/orders/OrderItem.json"
+      },
+      "OrderItemCreate": {
+        "$ref": "./components/schemas/orders/OrderItemCreate.json"
+      },
+      "CustomerBase": {
+        "$ref": "./components/schemas/customers/CustomerBase.json"
+      },
+      "Customer": {
+        "$ref": "./components/schemas/customers/Customer.json"
+      },
+      "CustomerCreate": {
+        "$ref": "./components/schemas/customers/CustomerCreate.json"
+      },
+      "CustomerUpdate": {
+        "$ref": "./components/schemas/customers/CustomerUpdate.json"
       },
       "MaterialBase": {
         "$ref": "./components/schemas/materials/MaterialBase.json"
@@ -347,9 +393,6 @@
       }
     },
     "responses": {
-      "401_unauthorized": {
-        "$ref": "./components/responses/401_unauthorized.json"
-      },
       "403_unauthorized": {
         "$ref": "./components/responses/403_unauthorized.json"
       },
@@ -372,6 +415,9 @@
     "parameters": {
       "Id": {
         "$ref": "./components/parameters/Id.json"
+      },
+      "itemId": {
+        "$ref": "./components/parameters/itemId.json"
       },
       "Offset": {
         "$ref": "./components/parameters/Offset.json"

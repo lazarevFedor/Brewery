@@ -14,6 +14,12 @@
           "nullable": true,
           "description": "Пропущенное поле или текущий ID сохраняет связь с базовым изделием и состав. Значение null снимает связь и сохраняет состав. При смене базы состав изделия приводится к составу новой базы."
         },
+        "template_id": {
+          "type": "integer",
+          "minimum": 1,
+          "nullable": true,
+          "description": "Необязательный идентификатор шаблона изделия"
+        },
         "amount": {
           "type": "integer"
         },
@@ -40,11 +46,24 @@
               }
             ]
           }
+        },
+        "configurable_parameters": {
+          "type": "object",
+          "description": "Updates only the supplied configurable parameter specs (for template products); null removes an entry from configurable_parameters.",
+          "additionalProperties": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ConfigurableParameterSpec"
+              }
+            ],
+            "nullable": true
+          }
         }
       },
-      "description": "Changing class_id revalidates retained parameters against the new class. Remove incompatible fields with null in the same request. Omitting price, is_purchased, or is_final_product preserves the current value.",
+      "description": "Changing class_id revalidates retained parameters against the new class. Remove incompatible fields with null in the same request. Omitting price, is_purchased, is_final_product, or kind preserves the current value. Updating id is not allowed.",
       "example": {
         "name": "Балтика 0 Экстра",
+        "kind": "template",
         "price": 120.5,
         "is_purchased": false,
         "is_final_product": true,
