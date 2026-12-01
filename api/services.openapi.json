@@ -32,6 +32,10 @@
       "description": "Операции, связанные с изделиями"
     },
     {
+      "name": "Configuration",
+      "description": "Ограничения шаблонов изделий и библиотека функций для технолога"
+    },
+    {
       "name": "Materials",
       "description": "Операции, связанные с составом изделия (материалами)"
     },
@@ -856,6 +860,170 @@
           },
           "409": {
             "$ref": "#/components/responses/409_conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          }
+        }
+      }
+    },
+    "/products/{id}/config/constraints": {
+      "get": {
+        "tags": [
+          "Configuration"
+        ],
+        "operationId": "getTemplateConstraints",
+        "summary": "Получить правила шаблона для редактирования",
+        "description": "Возвращает технологу исходный текст выражений и сообщение каждого правила под его постоянным кодом.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Правила выбранного шаблона.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateConstraintsResponse"
+                },
+                "examples": {
+                  "configured": {
+                    "summary": "Шаблон с правилом дозировки и необязательной второй порцией",
+                    "value": {
+                      "constraints": {
+                        "hop_dosage": {
+                          "kind": "expr",
+                          "message": "Дозировка хмеля должна быть от 1 до 3 г/л.",
+                          "assert": "RatioInRange(dry_hops_g, batch_volume_l, 1, 3)"
+                        },
+                        "second_addition": {
+                          "kind": "expr",
+                          "message": "Вторая порция должна быть положительной и не превышать общую массу.",
+                          "when": "is_set(second_hop_addition_g)",
+                          "assert": "second_hop_addition_g > 0 and second_hop_addition_g <= dry_hops_g"
+                        }
+                      }
+                    }
+                  },
+                  "empty": {
+                    "summary": "Шаблон без правил",
+                    "value": {
+                      "constraints": {}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400_bad_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_not_found"
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          }
+        }
+      }
+    },
+    "/config/functions/{code}": {
+      "put": {
+        "tags": [
+          "Configuration"
+        ],
+        "operationId": "putConfigFunction",
+        "summary": "Создать или заменить библиотечную функцию",
+        "description": "Технолог задаёт функцию для использования в правилах разных шаблонов. Если код уже существует, переданные аргументы, тип результата и текст формулы целиком заменяют прежнее определение.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "description": "Уникальное имя, по которому функция вызывается в выражениях.",
+            "schema": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "example": "RatioInRange"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfigFunctionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Функция создана."
+          },
+          "204": {
+            "description": "Определение существующей функции заменено."
+          },
+          "400": {
+            "description": "Некорректный код функции или структура тела запроса.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": "BAD_REQUEST",
+                  "message": "body must not be blank"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
+          },
+          "409": {
+            "description": "Изменение сигнатуры нарушает сохранённое правило или вызов в другой функции.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": "CONFLICT",
+                  "message": "RatioInRange is used by constraint hop_compatibility with four arguments"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Ошибка в формуле, несоответствие типов, повтор имени аргумента или цикл вызовов функций.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": "VALIDATION_ERROR",
+                  "message": "body must return boolean, got number"
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
@@ -3250,6 +3418,158 @@
           }
         ]
       },
+      "ConstraintInput": {
+        "type": "object",
+        "description": "Исходное правило шаблона. Технолог использует имена фиксированных и конфигурируемых параметров, константы, арифметику, сравнения, and, or, not, in, is_set и библиотечные функции. Сервер проверяет выражения и компилирует их при сохранении.",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "message",
+          "assert"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "expr"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Сообщение для заказчика при нарушении правила."
+          },
+          "assert": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Выражение типа boolean. Значение true означает, что проверка пройдена."
+          },
+          "when": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Необязательное условие типа boolean. При false правило пройдено без вычисления assert. При true или при отсутствии when вычисляется assert."
+          }
+        },
+        "example": {
+          "kind": "expr",
+          "message": "Дозировка хмеля должна быть от 1 до 3 г/л.",
+          "assert": "RatioInRange(dry_hops_g, batch_volume_l, 1, 3)"
+        }
+      },
+      "TemplateConstraintsResponse": {
+        "type": "object",
+        "required": [
+          "constraints"
+        ],
+        "properties": {
+          "constraints": {
+            "type": "object",
+            "description": "Редактируемые правила по постоянному непустому коду. Если у шаблона нет правил, возвращается пустой объект.",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ConstraintInput"
+            }
+          }
+        }
+      },
+      "ConfigValueType": {
+        "type": "string",
+        "enum": [
+          "number",
+          "string",
+          "boolean",
+          "enum"
+        ]
+      },
+      "FunctionArgument": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "type"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Имя аргумента в теле формулы."
+          },
+          "type": {
+            "$ref": "#/components/schemas/ConfigValueType"
+          },
+          "enum_parameter_id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "ID параметра перечисления, если аргумент типа enum связан с конкретным справочником."
+          }
+        },
+        "anyOf": [
+          {
+            "not": {
+              "required": [
+                "enum_parameter_id"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "type": {
+                "enum": [
+                  "enum"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "ConfigFunctionInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "arguments",
+          "result_type",
+          "body"
+        ],
+        "properties": {
+          "arguments": {
+            "type": "array",
+            "description": "Аргументы в порядке вызова. Имена уникальны внутри функции. Для функции без аргументов передаётся пустой массив.",
+            "items": {
+              "$ref": "#/components/schemas/FunctionArgument"
+            }
+          },
+          "result_type": {
+            "$ref": "#/components/schemas/ConfigValueType"
+          },
+          "body": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Текст формулы, в которой имена параметров обозначают формальные аргументы. Тип выражения должен совпадать с result_type."
+          }
+        },
+        "example": {
+          "arguments": [
+            {
+              "name": "mass",
+              "type": "number"
+            },
+            {
+              "name": "volume",
+              "type": "number"
+            },
+            {
+              "name": "lo",
+              "type": "number"
+            },
+            {
+              "name": "hi",
+              "type": "number"
+            }
+          ],
+          "result_type": "boolean",
+          "body": "volume > 0 and mass / volume >= lo and mass / volume <= hi"
+        }
+      },
       "MaterialBase": {
         "type": "object",
         "properties": {
@@ -4296,6 +4616,20 @@
       }
     },
     "responses": {
+      "401_unauthorized": {
+        "description": "Токен доступа отсутствует или недействителен.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            },
+            "example": {
+              "error": "UNAUTHORIZED",
+              "message": "missing token"
+            }
+          }
+        }
+      },
       "403_unauthorized": {
         "description": "Unauthorized",
         "content": {

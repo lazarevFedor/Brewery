@@ -1,0 +1,50 @@
+{
+  "get": {
+    "tags": ["Configuration"],
+    "operationId": "getTemplateConstraints",
+    "summary": "Получить правила шаблона для редактирования",
+    "description": "Возвращает технологу исходный текст выражений и сообщение каждого правила под его постоянным кодом.",
+    "security": [{ "bearerAuth": [] }],
+    "parameters": [
+      { "$ref": "#/components/parameters/Id" }
+    ],
+    "responses": {
+      "200": {
+        "description": "Правила выбранного шаблона.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/TemplateConstraintsResponse" },
+            "examples": {
+              "configured": {
+                "summary": "Шаблон с правилом дозировки и необязательной второй порцией",
+                "value": {
+                  "constraints": {
+                    "hop_dosage": {
+                      "kind": "expr",
+                      "message": "Дозировка хмеля должна быть от 1 до 3 г/л.",
+                      "assert": "RatioInRange(dry_hops_g, batch_volume_l, 1, 3)"
+                    },
+                    "second_addition": {
+                      "kind": "expr",
+                      "message": "Вторая порция должна быть положительной и не превышать общую массу.",
+                      "when": "is_set(second_hop_addition_g)",
+                      "assert": "second_hop_addition_g > 0 and second_hop_addition_g <= dry_hops_g"
+                    }
+                  }
+                }
+              },
+              "empty": {
+                "summary": "Шаблон без правил",
+                "value": { "constraints": {} }
+              }
+            }
+          }
+        }
+      },
+      "400": { "$ref": "#/components/responses/400_bad_request" },
+      "401": { "$ref": "#/components/responses/401_unauthorized" },
+      "404": { "$ref": "#/components/responses/404_not_found" },
+      "500": { "$ref": "#/components/responses/500_internal_server_error" }
+    }
+  }
+}

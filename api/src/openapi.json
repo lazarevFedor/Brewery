@@ -32,6 +32,10 @@
       "description": "Операции, связанные с изделиями"
     },
     {
+      "name": "Configuration",
+      "description": "Ограничения шаблонов изделий и библиотека функций для технолога"
+    },
+    {
       "name": "Materials",
       "description": "Операции, связанные с составом изделия (материалами)"
     },
@@ -89,6 +93,12 @@
     },
     "/products/{id}": {
       "$ref": "./paths/products/product_by_id.json"
+    },
+    "/products/{id}/config/constraints": {
+      "$ref": "./paths/products/product_constraints.json"
+    },
+    "/config/functions/{code}": {
+      "$ref": "./paths/config/function_by_code.json"
     },
     "/products/search": {
       "$ref": "./paths/products/search.json"
@@ -227,6 +237,21 @@
       "ProductUpdate": {
         "$ref": "./components/schemas/products/ProductUpdate.json"
       },
+      "ConstraintInput": {
+        "$ref": "./components/schemas/config/ConstraintInput.json"
+      },
+      "TemplateConstraintsResponse": {
+        "$ref": "./components/schemas/config/TemplateConstraintsResponse.json"
+      },
+      "ConfigValueType": {
+        "$ref": "./components/schemas/config/ConfigValueType.json"
+      },
+      "FunctionArgument": {
+        "$ref": "./components/schemas/config/FunctionArgument.json"
+      },
+      "ConfigFunctionInput": {
+        "$ref": "./components/schemas/config/ConfigFunctionInput.json"
+      },
       "MaterialBase": {
         "$ref": "./components/schemas/materials/MaterialBase.json"
       },
@@ -322,6 +347,9 @@
       }
     },
     "responses": {
+      "401_unauthorized": {
+        "$ref": "./components/responses/401_unauthorized.json"
+      },
       "403_unauthorized": {
         "$ref": "./components/responses/403_unauthorized.json"
       },

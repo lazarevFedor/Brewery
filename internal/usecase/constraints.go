@@ -9,6 +9,9 @@ import (
 	"Brewery/internal/entities"
 )
 
+type ConstraintsRepository interface {
+}
+
 // ValidateConstraintInput проверяет заполнение именованного правила перед разбором выражений.
 // code — ключ правила в карте constraints.
 func ValidateConstraintInput(code string, input entities.ConstraintInput) error {

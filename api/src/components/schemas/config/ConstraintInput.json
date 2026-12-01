@@ -1,0 +1,32 @@
+{
+  "type": "object",
+  "description": "Исходное правило шаблона. Технолог использует имена фиксированных и конфигурируемых параметров, константы, арифметику, сравнения, and, or, not, in, is_set и библиотечные функции. Сервер проверяет выражения и компилирует их при сохранении.",
+  "additionalProperties": false,
+  "required": ["kind", "message", "assert"],
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": ["expr"]
+    },
+    "message": {
+      "type": "string",
+      "pattern": "\\S",
+      "description": "Сообщение для заказчика при нарушении правила."
+    },
+    "assert": {
+      "type": "string",
+      "pattern": "\\S",
+      "description": "Выражение типа boolean. Значение true означает, что проверка пройдена."
+    },
+    "when": {
+      "type": "string",
+      "pattern": "\\S",
+      "description": "Необязательное условие типа boolean. При false правило пройдено без вычисления assert. При true или при отсутствии when вычисляется assert."
+    }
+  },
+  "example": {
+    "kind": "expr",
+    "message": "Дозировка хмеля должна быть от 1 до 3 г/л.",
+    "assert": "RatioInRange(dry_hops_g, batch_volume_l, 1, 3)"
+  }
+}

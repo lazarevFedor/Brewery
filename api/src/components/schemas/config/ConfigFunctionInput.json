@@ -1,0 +1,32 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["arguments", "result_type", "body"],
+  "properties": {
+    "arguments": {
+      "type": "array",
+      "description": "Аргументы в порядке вызова. Имена уникальны внутри функции. Для функции без аргументов передаётся пустой массив.",
+      "items": {
+        "$ref": "#/components/schemas/FunctionArgument"
+      }
+    },
+    "result_type": {
+      "$ref": "#/components/schemas/ConfigValueType"
+    },
+    "body": {
+      "type": "string",
+      "pattern": "\\S",
+      "description": "Текст формулы, в которой имена параметров обозначают формальные аргументы. Тип выражения должен совпадать с result_type."
+    }
+  },
+  "example": {
+    "arguments": [
+      { "name": "mass", "type": "number" },
+      { "name": "volume", "type": "number" },
+      { "name": "lo", "type": "number" },
+      { "name": "hi", "type": "number" }
+    ],
+    "result_type": "boolean",
+    "body": "volume > 0 and mass / volume >= lo and mass / volume <= hi"
+  }
+}

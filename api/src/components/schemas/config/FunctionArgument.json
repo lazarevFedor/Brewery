@@ -1,0 +1,25 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "type"],
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "\\S",
+      "description": "Имя аргумента в теле формулы."
+    },
+    "type": {
+      "$ref": "#/components/schemas/ConfigValueType"
+    },
+    "enum_parameter_id": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 1,
+      "description": "ID параметра перечисления, если аргумент типа enum связан с конкретным справочником."
+    }
+  },
+  "anyOf": [
+    { "not": { "required": ["enum_parameter_id"] } },
+    { "properties": { "type": { "enum": ["enum"] } } }
+  ]
+}
