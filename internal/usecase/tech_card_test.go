@@ -1,8 +1,11 @@
 package usecase
 
 import (
+	"Brewery/internal/apperrors"
 	"Brewery/internal/entities"
 	"context"
+	"errors"
+	"net/http"
 	"testing"
 )
 
@@ -92,7 +95,10 @@ func (s *stubMaterialRepo) GetProductsByMaterial(context.Context, int64, int32, 
 }
 
 type stubOpRepo struct {
-	ops []entities.Operation
+	ops           []entities.Operation
+	byID          map[int64]entities.Operation
+	updateCalled  bool
+	updatedFields map[string]any
 }
 
 func (s *stubOpRepo) InsertOperation(context.Context, *entities.Operation, []entities.ParameterValue) (*entities.Operation, error) {
@@ -101,11 +107,28 @@ func (s *stubOpRepo) InsertOperation(context.Context, *entities.Operation, []ent
 func (s *stubOpRepo) GetOperations(context.Context, int32, int32, *int64, *int64) ([]entities.Operation, error) {
 	return nil, nil
 }
-func (s *stubOpRepo) GetOperationByID(context.Context, int64) (*entities.Operation, error) {
+func (s *stubOpRepo) GetOperationByID(_ context.Context, id int64) (*entities.Operation, error) {
+	if s.byID != nil {
+		if op, ok := s.byID[id]; ok {
+			copyOp := op
+			return &copyOp, nil
+		}
+	}
 	return nil, nil
 }
-func (s *stubOpRepo) UpdateOperation(context.Context, int64, map[string]any, entities.ParameterChanges) (*entities.Operation, error) {
-	return nil, nil
+func (s *stubOpRepo) UpdateOperation(_ context.Context, id int64, updates map[string]any, _ entities.ParameterChanges) (*entities.Operation, error) {
+	s.updateCalled = true
+	s.updatedFields = updates
+	op := s.byID[id]
+	if matUpdates, ok := updates["materials"].(map[string]any); ok {
+		if v, has := matUpdates["material_id"].(int64); has {
+			op.Materials.MaterialID = v
+		}
+		if v, has := matUpdates["product_id"].(int64); has {
+			op.Materials.ProductID = v
+		}
+	}
+	return &op, nil
 }
 func (s *stubOpRepo) DeleteOperation(context.Context, int64) error { return nil }
 func (s *stubOpRepo) GetProductOperations(context.Context, int64) ([]entities.Operation, error) {
@@ -195,4 +218,80 @@ func TestGetProductTechCardIncludesProductAndCostBreakdown(t *testing.T) {
 	if tc.CostBreakdown.MaterialsCost != 300 || tc.CostBreakdown.LaborCost != 1200 || tc.CostBreakdown.TotalCost != 1500 || tc.TotalCost != 1500 {
 		t.Fatalf("unexpected cost breakdown: %+v (total=%v)", tc.CostBreakdown, tc.TotalCost)
 	}
+}
+
+func TestUpdateOperationValidatesMaterialsAgainstBOM(t *testing.T) {
+	rootID := int64(1)
+	opBranchID := int64(2)
+	profBranchID := int64(3)
+	classes := &stubClassRepo{
+		classes: []entities.Class{
+			{ID: rootID, Name: "class"},
+			{ID: opBranchID, Name: "operation", ParentID: &rootID},
+			{ID: profBranchID, Name: "profession", ParentID: &rootID},
+			{ID: 5, Name: "Варка", ParentID: &opBranchID},
+			{ID: 6, Name: "Пивовар", ParentID: &profBranchID},
+		},
+	}
+	materials := &stubMaterialRepo{
+		byProduct: map[int64][]entities.MaterialProduct{
+			10: {
+				{Material: entities.Material{MaterialID: 2, ProductID: 10, MaterialAmount: 3, Base: true}},
+				{Material: entities.Material{MaterialID: 4, ProductID: 10, MaterialAmount: 1, Base: false}},
+			},
+		},
+	}
+	baseOp := entities.Operation{
+		ID:           1,
+		Name:         "Варка",
+		ClassID:      5,
+		ProfessionID: 6,
+		StepNumber:   1,
+		LaborCost:    1,
+		Materials:    entities.MaterialProduct{Material: entities.Material{MaterialID: 2, ProductID: 10}},
+	}
+
+	t.Run("rejects material not in output product BOM", func(t *testing.T) {
+		opRepo := &stubOpRepo{byID: map[int64]entities.Operation{1: baseOp}}
+		svc := NewOperationService(opRepo, materials, nil, classes, &stubClassParamsRepo{}, nil)
+		_, err := svc.UpdateOperation(context.Background(), 1, map[string]any{
+			"materials": map[string]any{"material_id": int64(99), "product_id": int64(10)},
+		})
+		appErr, ok := errors.AsType[*apperrors.AppError](err)
+		if !ok || appErr.HTTPStatus != http.StatusBadRequest {
+			t.Fatalf("expected 400 BadRequest, got %v", err)
+		}
+		if opRepo.updateCalled {
+			t.Fatal("expected repository UpdateOperation not to be called")
+		}
+	})
+
+	t.Run("rejects identical input and output products", func(t *testing.T) {
+		opRepo := &stubOpRepo{byID: map[int64]entities.Operation{1: baseOp}}
+		svc := NewOperationService(opRepo, materials, nil, classes, &stubClassParamsRepo{}, nil)
+		_, err := svc.UpdateOperation(context.Background(), 1, map[string]any{
+			"materials": map[string]any{"material_id": int64(10)},
+		})
+		appErr, ok := errors.AsType[*apperrors.AppError](err)
+		if !ok || appErr.HTTPStatus != http.StatusBadRequest {
+			t.Fatalf("expected 400 BadRequest, got %v", err)
+		}
+		if opRepo.updateCalled {
+			t.Fatal("expected repository UpdateOperation not to be called")
+		}
+	})
+
+	t.Run("allows partial material_id update in BOM", func(t *testing.T) {
+		opRepo := &stubOpRepo{byID: map[int64]entities.Operation{1: baseOp}}
+		svc := NewOperationService(opRepo, materials, nil, classes, &stubClassParamsRepo{}, nil)
+		updated, err := svc.UpdateOperation(context.Background(), 1, map[string]any{
+			"materials": map[string]any{"material_id": int64(4)},
+		})
+		if err != nil {
+			t.Fatalf("UpdateOperation: %v", err)
+		}
+		if !opRepo.updateCalled || updated.Materials.MaterialID != 4 || updated.Materials.MaterialAmount != 1 {
+			t.Fatalf("unexpected updated operation: %+v", updated)
+		}
+	})
 }
