@@ -8,12 +8,14 @@
       "required": [
         "id",
         "name",
+        "kind",
         "class",
         "base_product",
         "price",
         "is_purchased",
         "is_final_product",
-        "parameters"
+        "parameters",
+        "configurable_parameters"
       ],
       "properties": {
         "id": {
@@ -45,6 +47,14 @@
             ]
           }
         },
+        "configurable_parameters": {
+          "type": "object",
+          "description": "Параметры класса, предназначенные для динамического конфигурирования пользователем (только для kind=template). Ключи не должны пересекаться с parameters.",
+          "additionalProperties": {
+            "$ref": "#/components/schemas/ConfigurableParameterSpec"
+          },
+          "default": {}
+        },
         "amount": {
           "type": "number"
         },
@@ -61,6 +71,7 @@
       "example": {
         "id": 1,
         "name": "Балтика 0",
+        "kind": "simple",
         "class": {
           "id": 3,
           "name": "Светлое",
@@ -75,7 +86,8 @@
         "parameters": {
           "alcohol": 0.5,
           "density": 11.0
-        }
+        },
+        "configurable_parameters": {}
       }
     }
   ]

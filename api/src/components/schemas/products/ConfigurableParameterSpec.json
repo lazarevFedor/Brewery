@@ -1,0 +1,13 @@
+{
+  "type": "object",
+  "required": [
+    "required"
+  ],
+  "properties": {
+    "required": {
+      "type": "boolean",
+      "description": "Признак обязательности параметра при создании варианта исполнения пользователем",
+      "example": true
+    }
+  }
+}

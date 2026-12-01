@@ -1,0 +1,90 @@
+{
+  "type": "object",
+  "required": [
+    "product",
+    "range_parameters",
+    "enum_parameters"
+  ],
+  "properties": {
+    "product": {
+      "$ref": "#/components/schemas/ProductShort"
+    },
+    "range_parameters": {
+      "type": "array",
+      "description": "Числовые параметры из configurable_parameters шаблона с ограничениями min_val/max_val и флагом обязательности required.",
+      "items": {
+        "type": "object",
+        "required": [
+          "parameter",
+          "required"
+        ],
+        "properties": {
+          "parameter": {
+            "$ref": "#/components/schemas/RangeParameter"
+          },
+          "required": {
+            "type": "boolean"
+          }
+        }
+      },
+      "default": []
+    },
+    "enum_parameters": {
+      "type": "array",
+      "description": "Перечисляемые параметры из configurable_parameters шаблона с флагом обязательности required и перечнем допустимых значений.",
+      "items": {
+        "type": "object",
+        "required": [
+          "parameter",
+          "required",
+          "values"
+        ],
+        "properties": {
+          "parameter": {
+            "$ref": "#/components/schemas/EnumParameter"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "value",
+                "position",
+                "price"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "value": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "position": {
+                  "type": "integer"
+                },
+                "price": {
+                  "type": "number",
+                  "format": "double",
+                  "minimum": 0,
+                  "description": "Стоимость данного значения перечисления"
+                }
+              }
+            }
+          }
+        }
+      },
+      "default": []
+    }
+  }
+}

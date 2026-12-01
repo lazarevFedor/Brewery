@@ -1,0 +1,12 @@
+{
+  "type": "string",
+  "enum": [
+    "new",
+    "confirmed",
+    "in_progress",
+    "completed",
+    "cancelled"
+  ],
+  "description": "Статус заказа",
+  "example": "new"
+}

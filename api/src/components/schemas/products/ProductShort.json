@@ -18,6 +18,15 @@
       "description": "Название продукта",
       "example": "Солодовое сусло"
     },
+    "kind": {
+      "$ref": "#/components/schemas/ProductKind"
+    },
+    "template_id": {
+      "type": "integer",
+      "minimum": 1,
+      "nullable": true,
+      "description": "Необязательный идентификатор шаблона изделия"
+    },
     "class": {
       "$ref": "#/components/schemas/ClassShort"
     },
@@ -49,6 +58,7 @@
   "example": {
     "id": 1,
     "name": "Солодовое сусло",
+    "kind": "simple",
     "class": {
       "id": 4,
       "name": "Полуфабрикаты",

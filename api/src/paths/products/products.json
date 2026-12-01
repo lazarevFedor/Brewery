@@ -4,6 +4,7 @@
       "Products"
     ],
     "summary": "Get all products",
+    "description": "Возвращает список изделий с kind=simple и kind=template. Варианты исполнения (variant) в общий список не включаются.",
     "operationId": "listProducts",
     "parameters": [
       {

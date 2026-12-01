@@ -27,19 +27,23 @@ func newClassShortFromClass(c entities.Class) classShortResponse {
 
 // productShortResponse — краткое представление изделия для встраивания в ответы.
 type productShortResponse struct {
-	ID             int64               `json:"id"`
-	Name           string              `json:"name"`
-	Class          *classShortResponse `json:"class,omitempty"`
-	Units          string              `json:"units,omitempty"`
-	Price          float64             `json:"price"`
-	IsPurchased    bool                `json:"is_purchased"`
-	IsFinalProduct bool                `json:"is_final_product"`
+	ID             int64                `json:"id"`
+	Name           string               `json:"name"`
+	Kind           entities.ProductKind `json:"kind,omitempty"`
+	TemplateID     *int64               `json:"template_id,omitempty"`
+	Class          *classShortResponse  `json:"class,omitempty"`
+	Units          string               `json:"units,omitempty"`
+	Price          float64              `json:"price"`
+	IsPurchased    bool                 `json:"is_purchased"`
+	IsFinalProduct bool                 `json:"is_final_product"`
 }
 
 func newProductShortResponse(p entities.ProductShort) productShortResponse {
 	resp := productShortResponse{
 		ID:             p.ID,
 		Name:           p.Name,
+		Kind:           p.Kind,
+		TemplateID:     p.TemplateID,
 		Units:          p.Unit,
 		Price:          p.Price,
 		IsPurchased:    p.IsPurchased,
@@ -56,6 +60,8 @@ func newProductShortFromProduct(p entities.Product) productShortResponse {
 	resp := productShortResponse{
 		ID:             p.ID,
 		Name:           p.Name,
+		Kind:           p.Kind,
+		TemplateID:     p.TemplateID,
 		Units:          p.Unit,
 		Price:          p.Price,
 		IsPurchased:    p.IsPurchased,

@@ -10,6 +10,14 @@
     },
     "position": {
       "type": "integer"
+    },
+    "price": {
+      "type": "number",
+      "format": "double",
+      "minimum": 0,
+      "default": 0,
+      "description": "Стоимость данного значения перечисления",
+      "example": 50.0
     }
   }
 }

@@ -13,4 +13,7 @@ type Handlers struct {
 	AuthHandler            AuthHandlers
 	EquipmentHandler       EquipmentHandlers
 	OperationHandler       OperationHandlers
+	ProductConfigHandler   ProductConfigHandlers
+	CustomerHandler        CustomerHandlers
+	OrderHandler           OrderHandlers
 }

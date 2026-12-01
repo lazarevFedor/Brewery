@@ -1,0 +1,31 @@
+{
+  "delete": {
+    "tags": [
+      "Orders"
+    ],
+    "summary": "Delete item from order",
+    "operationId": "deleteOrderItem",
+    "parameters": [
+      {
+        "$ref": "#/components/parameters/Id"
+      },
+      {
+        "$ref": "#/components/parameters/itemId"
+      }
+    ],
+    "responses": {
+      "204": {
+        "description": "Позиция удалена из заказа"
+      },
+      "400": {
+        "$ref": "#/components/responses/400_bad_request"
+      },
+      "404": {
+        "$ref": "#/components/responses/404_not_found"
+      },
+      "500": {
+        "$ref": "#/components/responses/500_internal_server_error"
+      }
+    }
+  }
+}

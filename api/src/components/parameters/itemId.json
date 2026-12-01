@@ -1,0 +1,10 @@
+{
+  "name": "item_id",
+  "in": "path",
+  "required": true,
+  "schema": {
+    "type": "integer",
+    "minimum": 1
+  },
+  "description": "Идентификатор позиции заказа"
+}

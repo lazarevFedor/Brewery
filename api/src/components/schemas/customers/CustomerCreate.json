@@ -1,0 +1,13 @@
+{
+  "allOf": [
+    {
+      "$ref": "#/components/schemas/CustomerBase"
+    },
+    {
+      "type": "object",
+      "required": [
+        "name"
+      ]
+    }
+  ]
+}
