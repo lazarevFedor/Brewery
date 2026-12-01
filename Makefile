@@ -12,12 +12,6 @@ logs:
 
 psqlup:
 	docker compose -f deployments/docker-compose.yml --env-file configs/.env up -d postgres
-  
-filldb:
-	go run scripts/fill/db_filler.go
-
-cleandb:
-	go run scripts/clean/db_cleaner.go
 
 genmock:
 	go generate ./internal/http/handlers/mocks
