@@ -21,8 +21,7 @@ func resolveOrderParameters(config *entities.ProductConfig, input map[string]any
 		if !supplied && required {
 			return nil, false, apperrors.Validation(fmt.Sprintf("parameter %q is required", field), nil)
 		}
-		value, err := normalizeParameterNumber(field, raw)
-		return value, supplied, orderParameterError(err)
+		return raw, supplied, nil
 	}
 
 	values := make([]entities.ParameterValue, 0, len(input))
@@ -46,9 +45,9 @@ func resolveOrderParameters(config *entities.ProductConfig, input map[string]any
 			return nil, err
 		}
 		if supplied {
-			resolved, resolveErr := resolveOrderEnumParameter(configParam, value)
+			resolved, _, resolveErr := resolveEnumParameter(configParam.Parameter, configParam.Values, value)
 			if resolveErr != nil {
-				return nil, resolveErr
+				return nil, orderParameterError(resolveErr)
 			}
 			values = append(values, resolved)
 		}
@@ -59,28 +58,6 @@ func resolveOrderParameters(config *entities.ProductConfig, input map[string]any
 		}
 	}
 	return values, nil
-}
-
-func resolveOrderEnumParameter(config entities.ConfigurableEnumParameter, value any) (entities.ParameterValue, error) {
-	parameter := config.Parameter
-	valueType := entities.EnumType(parameter.Type)
-	incoming := entities.EnumValue{Value: value, ValueType: valueType}
-	row, err := incoming.ToRow()
-	if err != nil {
-		return entities.ParameterValue{}, apperrors.Validation(fmt.Sprintf("invalid value for parameter %q: %v", parameter.FieldName, err), err)
-	}
-	for _, option := range config.Values {
-		option.ValueType = valueType
-		optionRow, optionErr := option.ToRow()
-		if optionErr != nil {
-			return entities.ParameterValue{}, fmt.Errorf("decode allowed value for %q: %w", parameter.FieldName, optionErr)
-		}
-		if optionRow.ValueRaw == row.ValueRaw {
-			parameterID, valueID := int64(parameter.ID), int64(option.ID)
-			return entities.ParameterValue{FieldName: parameter.FieldName, EnumParameterID: &parameterID, EnumValueID: &valueID}, nil
-		}
-	}
-	return entities.ParameterValue{}, apperrors.Validation(fmt.Sprintf("value %v is not allowed for parameter %q", value, parameter.FieldName), nil)
 }
 
 func orderParameterError(err error) error {

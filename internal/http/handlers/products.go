@@ -216,7 +216,7 @@ func (h *productHandlers) CreateProduct(c *gin.Context) {
 	}
 
 	var req productCreateRequest
-	if !bindJSON(c, &req) {
+	if !bindJSONUseNumber(c, &req) {
 		return
 	}
 
@@ -340,7 +340,7 @@ func (h *productHandlers) UpdateProduct(c *gin.Context) {
 		return
 	}
 
-	updates, ok := bindUpdates(c)
+	updates, ok := bindUpdatesPreservingNumbers(c, "parameters")
 	if !ok {
 		return
 	}

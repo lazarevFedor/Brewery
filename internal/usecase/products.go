@@ -167,6 +167,9 @@ func (ps *ProductService) updateProduct(ctx context.Context, id int64, updates m
 	if err != nil {
 		return nil, err
 	}
+	if current.Kind == entities.ProductKindVariant {
+		return nil, apperrors.Conflict("order variants cannot be updated", nil)
+	}
 	kind, configChanged := productPatchConfiguration(current.Kind, updates)
 	if rules != nil && kind != entities.ProductKindTemplate {
 		return nil, apperrors.BadRequest("constraints are only allowed for template products", nil)
