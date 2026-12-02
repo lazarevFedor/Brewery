@@ -71,6 +71,13 @@
             "$ref": "#/components/schemas/ConfigurableParameterSpec"
           }
         },
+        "constraints": {
+          "type": "object",
+          "description": "Ограничения шаблона изделия (kind=template). Ключ объекта — постоянный код правила.",
+          "additionalProperties": {
+            "$ref": "#/components/schemas/ConstraintInput"
+          }
+        },
         "class_id": {
           "type": "integer",
           "minimum": 1

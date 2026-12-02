@@ -4,7 +4,7 @@
       "Products"
     ],
     "summary": "Get configurable parameters for a template product",
-    "description": "Возвращает шаблон изделия, список его конфигурируемых параметров (configurable_parameters) с признаком обязательности required и ограничениями (min_val/max_val и допустимые значения перечислений).",
+    "description": "Возвращает шаблон изделия, его фиксированные значения, конфигурируемые параметры с признаком обязательности required, диапазонами min_val/max_val и допустимыми значениями перечислений, а также коды и сообщения правил шаблона.",
     "operationId": "getProductConfig",
     "parameters": [
       {

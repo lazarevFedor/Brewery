@@ -37,6 +37,7 @@
       "Products"
     ],
     "summary": "Update product",
+    "description": "Переданные правила из constraints проверяются с учётом изменений параметров шаблона в этом же запросе. Некорректная структура правила даёт 400, ошибка в выражении даёт 422.",
     "operationId": "updateProduct",
     "security": [
       {
@@ -77,6 +78,9 @@
       },
       "409": {
         "$ref": "#/components/responses/409_conflict"
+      },
+      "422": {
+        "$ref": "#/components/responses/422_constraint_expression"
       },
       "500": {
         "$ref": "#/components/responses/500_internal_server_error"

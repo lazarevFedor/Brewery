@@ -430,6 +430,9 @@
       "404_not_found": {
         "$ref": "./components/responses/404_not_found.json"
       },
+      "422_constraint_expression": {
+        "$ref": "./components/responses/422_constraint_expression.json"
+      },
       "422_validation_error": {
         "$ref": "./components/responses/422_validation_error.json"
       }

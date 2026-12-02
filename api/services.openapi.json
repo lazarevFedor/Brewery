@@ -717,6 +717,7 @@
           "Products"
         ],
         "summary": "Create product",
+        "description": "Для изделия kind=template можно передать карту правил constraints. Некорректная структура правила даёт 400, ошибка в выражении даёт 422.",
         "operationId": "createProduct",
         "security": [
           {
@@ -769,6 +770,14 @@
                     "parameters": {
                       "batch_volume_l": 500
                     },
+                    "constraints": {
+                      "second_addition": {
+                        "kind": "expr",
+                        "message": "Вторая порция хмеля должна быть положительной и не превышать общую массу.",
+                        "when": "is_set(second_hop_addition_g)",
+                        "assert": "second_hop_addition_g > 0 and second_hop_addition_g <= dry_hops_g"
+                      }
+                    },
                     "configurable_parameters": {
                       "hop_profile": {
                         "required": true
@@ -802,6 +811,9 @@
           },
           "409": {
             "$ref": "#/components/responses/409_conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/422_constraint_expression"
           },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
@@ -848,6 +860,7 @@
           "Products"
         ],
         "summary": "Update product",
+        "description": "Переданные правила из constraints проверяются с учётом изменений параметров шаблона в этом же запросе. Некорректная структура правила даёт 400, ошибка в выражении даёт 422.",
         "operationId": "updateProduct",
         "security": [
           {
@@ -888,6 +901,9 @@
           },
           "409": {
             "$ref": "#/components/responses/409_conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/422_constraint_expression"
           },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
@@ -935,7 +951,7 @@
           "Products"
         ],
         "summary": "Get configurable parameters for a template product",
-        "description": "Возвращает шаблон изделия, список его конфигурируемых параметров (configurable_parameters) с признаком обязательности required и ограничениями (min_val/max_val и допустимые значения перечислений).",
+        "description": "Возвращает шаблон изделия, его фиксированные значения, конфигурируемые параметры с признаком обязательности required, диапазонами min_val/max_val и допустимыми значениями перечислений, а также коды и сообщения правил шаблона.",
         "operationId": "getProductConfig",
         "parameters": [
           {
@@ -3206,7 +3222,7 @@
           "Orders"
         ],
         "summary": "Add product to order",
-        "description": "Добавляет финальное изделие (is_final_product=true) в заказ. Если указано изделие с kind=simple, оно добавляется напрямую. Если указан шаблон (kind=template), сервер валидирует переданные parameters против configurable_parameters шаблона, создаёт вариант исполнения (kind=variant), рассчитывает unit_price и добавляет созданный вариант в заказ в одной транзакции.",
+        "description": "Добавляет финальное изделие (is_final_product=true) в заказ. Если указано изделие с kind=simple, оно добавляется напрямую. Для шаблона (kind=template) сервер проверяет переданные parameters и вычисляет все правила шаблона на фиксированных и выбранных значениях. Если все правила выполнены, сервер создаёт вариант исполнения (kind=variant), рассчитывает unit_price и добавляет вариант в заказ в одной транзакции.",
         "operationId": "addOrderItem",
         "parameters": [
           {
@@ -3261,7 +3277,42 @@
             "$ref": "#/components/responses/404_not_found"
           },
           "422": {
-            "$ref": "#/components/responses/422_validation_error"
+            "description": "Некорректные параметры конфигурации или нарушение правила шаблона. При нарушении правила ответ содержит rule_code и сообщение этого правила.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "rule_code": {
+                          "type": "string",
+                          "description": "Код нарушенного правила шаблона. Присутствует при нарушении правила."
+                        }
+                      }
+                    }
+                  ]
+                },
+                "examples": {
+                  "invalid_parameters": {
+                    "value": {
+                      "error": "VALIDATION_ERROR",
+                      "message": "Invalid parameter payload"
+                    }
+                  },
+                  "constraint_violation": {
+                    "value": {
+                      "error": "VALIDATION_ERROR",
+                      "message": "Вторая порция хмеля должна быть положительной и не превышать общую массу.",
+                      "rule_code": "second_addition"
+                    }
+                  }
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
@@ -3930,6 +3981,13 @@
                   "$ref": "#/components/schemas/ConfigurableParameterSpec"
                 }
               },
+              "constraints": {
+                "type": "object",
+                "description": "Ограничения шаблона изделия (kind=template). Ключ объекта — постоянный код правила.",
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/ConstraintInput"
+                }
+              },
               "class_id": {
                 "type": "integer",
                 "minimum": 1
@@ -4034,6 +4092,27 @@
                       "nullable": true
                     }
                   ]
+                }
+              },
+              "constraints": {
+                "type": "object",
+                "description": "Изменения правил по кодам для изделия с итоговым kind=template. Пропущенный код сохраняет правило, объект создаёт или целиком заменяет правило, null удаляет его. Пустой объект сохраняет все правила.",
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ConstraintInput"
+                    },
+                    {
+                      "type": "object",
+                      "nullable": true,
+                      "enum": [
+                        null
+                      ]
+                    }
+                  ]
+                },
+                "example": {
+                  "second_addition": null
                 }
               },
               "configurable_parameters": {
@@ -4221,11 +4300,53 @@
         "required": [
           "product",
           "range_parameters",
-          "enum_parameters"
+          "enum_parameters",
+          "fixed_parameters",
+          "constraints"
         ],
         "properties": {
           "product": {
             "$ref": "#/components/schemas/ProductShort"
+          },
+          "fixed_parameters": {
+            "type": "object",
+            "description": "Фиксированные значения параметров шаблона по именам полей. Сервер использует их при проверке конфигурации.",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "default": {},
+            "example": {
+              "batch_volume_l": 500
+            }
+          },
+          "constraints": {
+            "type": "array",
+            "description": "Краткий список правил шаблона для заказчика.",
+            "items": {
+              "type": "object",
+              "required": [
+                "code",
+                "message"
+              ],
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "example": "second_addition"
+                },
+                "message": {
+                  "type": "string",
+                  "example": "Вторая порция хмеля должна быть положительной и не превышать общую массу."
+                }
+              }
+            },
+            "default": []
           },
           "range_parameters": {
             "type": "array",
@@ -5688,6 +5809,20 @@
             "example": {
               "error": "NOT_FOUND",
               "message": "Resource with id=1 not found"
+            }
+          }
+        }
+      },
+      "422_constraint_expression": {
+        "description": "Ошибка в выражении правила. Поле message содержит путь к выражению в запросе.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            },
+            "example": {
+              "error": "VALIDATION_ERROR",
+              "message": "constraints.hop_compatibility.assert: expected boolean expression, got number"
             }
           }
         }
