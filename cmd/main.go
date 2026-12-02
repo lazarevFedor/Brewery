@@ -8,6 +8,7 @@ import (
 	"Brewery/internal/http/routers"
 	"Brewery/internal/repository/class"
 	"Brewery/internal/repository/operation"
+	"Brewery/internal/repository/product"
 	"Brewery/internal/usecase"
 	"Brewery/migrator"
 	"Brewery/pkg/logger"
@@ -56,7 +57,7 @@ func main() {
 	}
 
 	classRepo := class.NewClassRepository(pool)
-	productRepo := usecase.NewProductRepository(pool)
+	productRepo := &productRepositoryAdapter{Repository: product.NewRepository(pool)}
 	materialRepo := usecase.NewMaterialRepository(pool)
 	historyRepo := usecase.NewHistoryRecordRepository(pool)
 	enumParametersRepo := usecase.NewEnumParametersRepository(pool)

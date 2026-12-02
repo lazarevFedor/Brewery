@@ -3,7 +3,6 @@ package usecase
 import (
 	"Brewery/internal/apperrors"
 	"Brewery/internal/entities"
-	"Brewery/internal/repository/product"
 	"context"
 	"errors"
 	"fmt"
@@ -12,9 +11,9 @@ import (
 	"net/http"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+// ProductRepository предоставляет операции каталога изделий.
 type ProductRepository interface {
 	InsertProduct(ctx context.Context, product entities.Product, values []entities.ParameterValue) (*entities.Product, error)
 	GetProducts(ctx context.Context, limit, offset int32) ([]entities.Product, error)
@@ -23,11 +22,17 @@ type ProductRepository interface {
 	DeleteProduct(ctx context.Context, id int64) error
 	GetProductsByClass(ctx context.Context, classID int64, limit, offset int32) ([]entities.Product, error)
 	GetFilteredProducts(ctx context.Context, filters []entities.FilterParameter, classID *uint, limit int32, offset int32) ([]entities.Product, error)
-}
 
-// NewProductRepository создает новый экземпляр ProductRepository с использованием предоставленного пула соединений к базе данных.
-func NewProductRepository(pool *pgxpool.Pool) ProductRepository {
-	return product.NewRepository(pool)
+	// WithTemplateWriteTx выполняет запись изделия, параметров, состава и правил в одной транзакции.
+	// Оба репозитория, переданные в write, используют эту транзакцию.
+	// Компиляция видит итоговую конфигурацию шаблона, включая изменения параметров в этой записи.
+	// Конкурентные изменения шаблона и зависимостей не должны оставлять несогласованные правила.
+	// Ошибка write откатывает все изменения.
+	WithTemplateWriteTx(ctx context.Context, write func(ProductRepository, ConstraintsRepository) error) error
+
+	// GetProductConfig возвращает фиксированные значения, доступные параметры и краткий список правил.
+	// Отсутствующее изделие даёт ошибку поиска, изделие другого типа — ошибку валидации.
+	GetProductConfig(ctx context.Context, templateID int64) (*entities.ProductConfig, error)
 }
 
 type ProductService struct {
