@@ -1,0 +1,12 @@
+{
+  "description": "Обработчик зарегистрирован, сервис для этой операции ещё не подключён.",
+  "content": {
+    "application/json": {
+      "schema": { "$ref": "#/components/schemas/ErrorResponse" },
+      "example": {
+        "error": "NOT_IMPLEMENTED",
+        "message": "Not implemented yet"
+      }
+    }
+  }
+}

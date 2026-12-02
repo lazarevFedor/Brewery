@@ -23,7 +23,7 @@ func handleError(c *gin.Context, log *logger.Logger, msg string, err error) {
 			log.Warn(c.Request.Context(), msg, zap.Error(err))
 		}
 
-		writeError(c, appErr.HTTPStatus, appErr.APIErr.ErrorCode, appErr.APIErr.Message)
+		c.AbortWithStatusJSON(appErr.HTTPStatus, appErr.APIErr)
 		return
 	}
 

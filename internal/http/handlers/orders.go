@@ -291,6 +291,10 @@ func (h *orderHandlers) AddOrderItem(c *gin.Context) {
 		req.Parameters = make(map[string]any)
 	}
 
+	if h.uc == nil {
+		notImplemented(c)
+		return
+	}
 	item, err := h.uc.AddOrderItem(c.Request.Context(), orderID, req.ProductID, req.Quantity, req.Parameters)
 	if err != nil {
 		handleError(c, log, "failed to add order item", err)

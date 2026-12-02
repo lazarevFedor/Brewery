@@ -817,6 +817,9 @@
           },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
           }
         }
       }
@@ -907,6 +910,9 @@
           },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
           }
         }
       },
@@ -980,6 +986,9 @@
           },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
           }
         }
       }
@@ -1050,6 +1059,9 @@
           },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
           }
         }
       }
@@ -1144,6 +1156,9 @@
           },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
           }
         }
       }
@@ -3316,6 +3331,9 @@
           },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
           }
         }
       }
@@ -5753,6 +5771,20 @@
             "example": {
               "error": "Unauthorized",
               "message": "Unauthorized"
+            }
+          }
+        }
+      },
+      "501_not_implemented": {
+        "description": "Обработчик зарегистрирован, сервис для этой операции ещё не подключён.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            },
+            "example": {
+              "error": "NOT_IMPLEMENTED",
+              "message": "Not implemented yet"
             }
           }
         }

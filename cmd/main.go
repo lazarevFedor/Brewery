@@ -108,6 +108,8 @@ func main() {
 	h := handlers.Handlers{
 		ClassHandler:           handlers.NewClassHandlers(classService),
 		ProductHandler:         handlers.NewProductHandlers(productService),
+		ProductConfigHandler:   handlers.NewProductConfigHandlers(nil),
+		ConfigurationHandler:   handlers.NewConfigurationHandlers(nil),
 		MaterialHandler:        handlers.NewMaterialHandlers(materialService),
 		HistoryHandler:         handlers.NewHistoryHandlers(historyService),
 		EnumParametersHandler:  handlers.NewEnumParametersHandlers(enumParametersService),

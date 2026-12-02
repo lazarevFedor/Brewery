@@ -26,11 +26,24 @@ type ConstraintViolation struct {
 	Message  string `json:"message"`
 }
 
+// ConstraintSummary содержит сведения о правиле для формы заказчика.
+type ConstraintSummary struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
 // FunctionArgument задаёт имя и тип формального аргумента функции.
 type FunctionArgument struct {
 	Name            string `json:"name"`
 	Type            string `json:"type"`
 	EnumParameterID *int64 `json:"enum_parameter_id,omitempty"`
+}
+
+// ConfigFunctionInput содержит сигнатуру и исходный текст функции.
+type ConfigFunctionInput struct {
+	Arguments  []FunctionArgument
+	ResultType string
+	Body       string
 }
 
 // ConfigFunction описывает сигнатуру, текст формулы и скомпилированное тело функции.

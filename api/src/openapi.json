@@ -418,6 +418,9 @@
       "403_unauthorized": {
         "$ref": "./components/responses/403_unauthorized.json"
       },
+      "501_not_implemented": {
+        "$ref": "./components/responses/501_not_implemented.json"
+      },
       "500_internal_server_error": {
         "$ref": "./components/responses/500_internal_server_error.json"
       },
