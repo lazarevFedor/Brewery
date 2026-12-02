@@ -198,6 +198,28 @@ func (repo *Repository) UpdateProduct(ctx context.Context, id int64, changes ent
 	}
 
 	if params.SetBaseID && params.BaseID != nil {
+		if _, lockErr := tx.Exec(ctx, "SELECT 1 FROM materials WHERE product_id = $1 FOR UPDATE", id); lockErr != nil {
+			return nil, fmt.Errorf("lock product materials: %w", lockErr)
+		}
+		var usedByOperation bool
+		if err := tx.QueryRow(
+			ctx,
+			`SELECT EXISTS (
+				SELECT 1 FROM operations o
+				WHERE o.output_product_id = $1
+				  AND NOT EXISTS (
+					  SELECT 1 FROM materials src
+					  WHERE src.product_id = $2 AND src.material_id = o.input_product_id
+				  )
+			)`,
+			id,
+			*params.BaseID,
+		).Scan(&usedByOperation); err != nil {
+			return nil, fmt.Errorf("check product operations before SyncBaseMaterials: %w", err)
+		}
+		if usedByOperation {
+			return nil, apperrors.Conflict("product composition is referenced by an operation", nil)
+		}
 		if err := qTx.SyncBaseMaterials(ctx, queries.SyncBaseMaterialsParams{ProductID: id, BaseID: *params.BaseID}); err != nil {
 			if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.ConstraintName == "fk_operations_material" {
 				return nil, apperrors.Conflict("product composition is referenced by an operation", err)

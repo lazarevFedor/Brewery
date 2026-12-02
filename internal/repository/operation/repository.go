@@ -132,6 +132,9 @@ func (repo *Repository) InsertOperation(ctx context.Context, op *entities.Operat
 	if validationErr := repository.ValidateParameterAssignments(ctx, qTx, op.ClassID, values); validationErr != nil {
 		return nil, validationErr
 	}
+	if err = lockOperationMaterial(ctx, tx, op.Materials.MaterialID, op.Materials.ProductID); err != nil {
+		return nil, err
+	}
 
 	sql, args, err := psql.Insert(operationsTable).
 		Columns(
@@ -303,14 +306,21 @@ func (repo *Repository) UpdateOperation(ctx context.Context, id int64, updates m
 		return nil, apperrors.Conflict("operation class changed; reload and retry", nil)
 	}
 	inputID, outputID := op.Materials.MaterialID, op.Materials.ProductID
+	_, hasInputUpdate := fields["input_product_id"].(int64)
 	if updatedID, ok := fields["input_product_id"].(int64); ok {
 		inputID = updatedID
 	}
+	_, hasOutputUpdate := fields["output_product_id"].(int64)
 	if updatedID, ok := fields["output_product_id"].(int64); ok {
 		outputID = updatedID
 	}
 	if inputID == outputID {
 		return nil, apperrors.BadRequest("input and output products must be different", nil)
+	}
+	if hasInputUpdate || hasOutputUpdate {
+		if err = lockOperationMaterial(ctx, tx, inputID, outputID); err != nil {
+			return nil, err
+		}
 	}
 	if changes.Replace {
 		current, loadErr := loadParameters(ctx, qTx, []int64{id})
@@ -611,6 +621,8 @@ func scanOperation(row pgx.Row) (*entities.Operation, error) {
 		op          entities.Operation
 		description *string
 		stepNumber  int32
+		inputID     *int64
+		outputID    *int64
 	)
 	err := row.Scan(
 		&op.ID,
@@ -622,8 +634,8 @@ func scanOperation(row pgx.Row) (*entities.Operation, error) {
 		&stepNumber,
 		&op.Equipment.Name,
 		&op.Equipment.WorkCenter,
-		&op.Materials.MaterialID,
-		&op.Materials.ProductID,
+		&inputID,
+		&outputID,
 	)
 	if err != nil {
 		return nil, err
@@ -631,8 +643,31 @@ func scanOperation(row pgx.Row) (*entities.Operation, error) {
 	if description != nil {
 		op.Description = *description
 	}
+	if inputID != nil {
+		op.Materials.MaterialID = *inputID
+	}
+	if outputID != nil {
+		op.Materials.ProductID = *outputID
+	}
 	op.StepNumber = stepNumber
 	return &op, nil
+}
+
+func lockOperationMaterial(ctx context.Context, tx pgx.Tx, materialID, productID int64) error {
+	var exists int
+	err := tx.QueryRow(
+		ctx,
+		"SELECT 1 FROM materials WHERE material_id = $1 AND product_id = $2 FOR SHARE",
+		materialID,
+		productID,
+	).Scan(&exists)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return apperrors.BadRequest("material is not part of the output product", err)
+	}
+	if err != nil {
+		return fmt.Errorf("check operation material: %w", err)
+	}
+	return nil
 }
 
 // wrapDBError переводит ошибки ограничений PostgreSQL в ошибки приложения.
@@ -643,7 +678,7 @@ func wrapDBError(op string, err error) error {
 	}
 	switch pgErr.Code {
 	case "23503": // foreign_key_violation
-		return apperrors.NotFound(foreignKeyMessage(pgErr.ConstraintName), err)
+		return apperrors.BadRequest(foreignKeyMessage(pgErr.ConstraintName), err)
 	case "23505": // unique_violation
 		return apperrors.Conflict("Operation with this step number already exists for the product", err)
 	case "23514", "23502": // check_violation, not_null_violation

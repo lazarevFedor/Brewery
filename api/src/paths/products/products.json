@@ -62,6 +62,59 @@
         "application/json": {
           "schema": {
             "$ref": "#/components/schemas/ProductCreate"
+          },
+          "examples": {
+            "simple": {
+              "summary": "Обычное неизменяемое изделие (kind=simple)",
+              "value": {
+                "name": "Балтика 0",
+                "kind": "simple",
+                "class": {
+                  "name": "Светлое"
+                },
+                "base_id": null,
+                "template_id": null,
+                "price": 100.5,
+                "amount": 100,
+                "units": "L",
+                "is_purchased": false,
+                "is_final_product": true,
+                "parameters": {
+                  "volume": 12.5,
+                  "city": "Москва"
+                },
+                "configurable_parameters": {}
+              }
+            },
+            "template": {
+              "summary": "Типовой шаблон с конфигурируемыми параметрами (kind=template)",
+              "value": {
+                "name": "Светлый эль с сухим охмелением",
+                "kind": "template",
+                "class_id": 7,
+                "base_id": null,
+                "template_id": null,
+                "price": 150.0,
+                "amount": 500,
+                "units": "L",
+                "is_purchased": false,
+                "is_final_product": true,
+                "parameters": {
+                  "batch_volume_l": 500
+                },
+                "configurable_parameters": {
+                  "hop_profile": {
+                    "required": true
+                  },
+                  "dry_hops_g": {
+                    "required": true
+                  },
+                  "second_hop_addition_g": {
+                    "required": false
+                  }
+                }
+              }
+            }
           }
         }
       }

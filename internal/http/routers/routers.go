@@ -140,7 +140,6 @@ func registerProductConfigRouters(api *gin.RouterGroup, h handlers.Handlers) {
 		return
 	}
 	api.GET("/products/:id/config", h.ProductConfigHandler.GetProductConfig)
-	api.POST("/products/:id/variants", h.ProductConfigHandler.CreateProductVariant)
 }
 
 func registerCustomerRouters(api *gin.RouterGroup, h handlers.Handlers) {
@@ -162,7 +161,6 @@ func registerOrderRouters(api *gin.RouterGroup, h handlers.Handlers) {
 	api.GET("/orders", h.OrderHandler.ListOrders)
 	api.GET("/orders/:id", h.OrderHandler.GetOrder)
 	api.DELETE("/orders/:id", h.OrderHandler.DeleteOrder)
-	api.GET("/orders/:id/items", h.OrderHandler.ListOrderItems)
 	api.POST("/orders/:id/items", h.OrderHandler.AddOrderItem)
 	api.DELETE("/orders/:id/items/:item_id", h.OrderHandler.DeleteOrderItem)
 }

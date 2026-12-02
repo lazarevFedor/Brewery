@@ -19,10 +19,6 @@ func (routerConfigStub) GetProductConfig(_ context.Context, templateID int64) (*
 	return &entities.ProductConfig{Product: entities.ProductShort{ID: templateID, Kind: entities.ProductKindTemplate}}, nil
 }
 
-func (routerConfigStub) CreateProductVariant(_ context.Context, templateID int64, _ map[string]any) (*entities.Product, error) {
-	return &entities.Product{ID: 20, BaseID: templateID, Kind: entities.ProductKindVariant}, nil
-}
-
 type routerCustomerStub struct{}
 
 func (routerCustomerStub) CreateCustomer(_ context.Context, customer entities.Customer) (*entities.Customer, error) {
@@ -64,11 +60,7 @@ func (routerOrderStub) DeleteOrder(_ context.Context, _ int64) error {
 	return nil
 }
 
-func (routerOrderStub) ListOrderItems(_ context.Context, _ int64) ([]entities.OrderItem, error) {
-	return []entities.OrderItem{}, nil
-}
-
-func (routerOrderStub) AddOrderItem(_ context.Context, orderID, productID int64, quantity float64) (*entities.OrderItem, error) {
+func (routerOrderStub) AddOrderItem(_ context.Context, orderID, productID int64, quantity float64, _ map[string]any) (*entities.OrderItem, error) {
 	return &entities.OrderItem{ID: 1, OrderID: orderID, Product: entities.ProductShort{ID: productID}, Quantity: quantity}, nil
 }
 
@@ -110,7 +102,6 @@ func TestPublicConfiguratorAndOrderRoutesDoNotRequireAdminAuth(t *testing.T) {
 		want   int
 	}{
 		{http.MethodGet, "/api/products/1/config", "", http.StatusOK},
-		{http.MethodPost, "/api/products/1/variants", `{"parameters":{}}`, http.StatusCreated},
 		{http.MethodGet, "/api/customers", "", http.StatusOK},
 		{http.MethodPost, "/api/customers", `{"name":"ООО Бар"}`, http.StatusCreated},
 		{http.MethodGet, "/api/customers/1", "", http.StatusOK},
@@ -120,8 +111,7 @@ func TestPublicConfiguratorAndOrderRoutesDoNotRequireAdminAuth(t *testing.T) {
 		{http.MethodGet, "/api/orders", "", http.StatusOK},
 		{http.MethodGet, "/api/orders/1", "", http.StatusOK},
 		{http.MethodDelete, "/api/orders/1", "", http.StatusNoContent},
-		{http.MethodGet, "/api/orders/1/items", "", http.StatusOK},
-		{http.MethodPost, "/api/orders/1/items", `{"product_id":20,"quantity":2.5}`, http.StatusCreated},
+		{http.MethodPost, "/api/orders/1/items", `{"product_id":20,"quantity":2.5,"parameters":{"hop_profile":"Citra"}}`, http.StatusCreated},
 		{http.MethodDelete, "/api/orders/1/items/1", "", http.StatusNoContent},
 	}
 
