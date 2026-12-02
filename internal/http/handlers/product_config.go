@@ -7,25 +7,18 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"go.uber.org/zap"
 )
 
-// ProductConfigService определяет бизнес-логику конфигурирования шаблонов и создания вариантов исполнения.
+// ProductConfigService определяет бизнес-логику получения параметров конфигурирования шаблона.
 type ProductConfigService interface {
-	// GetProductConfig возвращает незаданные параметры шаблона с их ограничениями и допустимыми значениями.
+	// GetProductConfig возвращает конфигурируемые параметры шаблона с их обязательностью, ограничениями и допустимыми значениями.
 	GetProductConfig(ctx context.Context, templateID int64) (*entities.ProductConfig, error)
-
-	// CreateProductVariant создает вариант исполнения на основе шаблона и пользовательских значений параметров.
-	CreateProductVariant(ctx context.Context, templateID int64, parameters map[string]any) (*entities.Product, error)
 }
 
-// ProductConfigHandlers определяет HTTP-обработчики конфигурирования изделий и создания вариантов.
+// ProductConfigHandlers определяет HTTP-обработчики конфигурирования изделий.
 type ProductConfigHandlers interface {
 	// GetProductConfig обрабатывает GET /products/{id}/config.
 	GetProductConfig(c *gin.Context)
-
-	// CreateProductVariant обрабатывает POST /products/{id}/variants.
-	CreateProductVariant(c *gin.Context)
 }
 
 type configurableRangeParameterResponse struct {
@@ -50,10 +43,6 @@ type productConfigResponse struct {
 	Product         productShortResponse                 `json:"product"`
 	RangeParameters []configurableRangeParameterResponse `json:"range_parameters"`
 	EnumParameters  []configurableEnumParameterResponse  `json:"enum_parameters"`
-}
-
-type createVariantRequest struct {
-	Parameters map[string]any `json:"parameters"`
 }
 
 func newProductConfigResponse(cfg entities.ProductConfig) productConfigResponse {
@@ -123,42 +112,4 @@ func (h *productConfigHandlers) GetProductConfig(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, newProductConfigResponse(*cfg))
-}
-
-// CreateProductVariant обрабатывает POST /products/{id}/variants.
-func (h *productConfigHandlers) CreateProductVariant(c *gin.Context) {
-	log, ok := getLogger(c)
-	if !ok {
-		return
-	}
-
-	templateID, err := getIDParam(c, "id")
-	if err != nil {
-		badRequest(c, log, apperrors.CodeInvalidID, err)
-		return
-	}
-
-	var req createVariantRequest
-	if !bindJSON(c, &req) {
-		return
-	}
-	if req.Parameters == nil {
-		req.Parameters = make(map[string]any)
-	}
-
-	variant, err := h.uc.CreateProductVariant(c.Request.Context(), templateID, req.Parameters)
-	if err != nil {
-		handleError(c, log, "failed to create product variant", err)
-		return
-	}
-	if variant == nil {
-		writeError(c, http.StatusInternalServerError, apperrors.CodeInternalError, "Unexpected error occurred")
-		return
-	}
-
-	log.Info(c.Request.Context(), "action=create resource=product_variant status=success",
-		zap.Int64("template_id", templateID),
-		zap.Int64("variant_id", variant.ID),
-	)
-	c.JSON(http.StatusCreated, newProductResponse(*variant))
 }

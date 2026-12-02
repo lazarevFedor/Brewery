@@ -72,6 +72,7 @@
         "id": 1,
         "name": "Балтика 0",
         "kind": "simple",
+        "template_id": null,
         "class": {
           "id": 3,
           "name": "Светлое",

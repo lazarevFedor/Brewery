@@ -27,11 +27,8 @@ type OrderService interface {
 	// DeleteOrder удаляет заказ по ID.
 	DeleteOrder(ctx context.Context, id int64) error
 
-	// ListOrderItems возвращает список позиций указанного заказа.
-	ListOrderItems(ctx context.Context, orderID int64) ([]entities.OrderItem, error)
-
-	// AddOrderItem добавляет финальное изделие (simple или variant) в заказ с указанным количеством.
-	AddOrderItem(ctx context.Context, orderID, productID int64, quantity float64) (*entities.OrderItem, error)
+	// AddOrderItem добавляет финальное изделие в заказ (при передаче шаблона создает вариант исполнения на лету).
+	AddOrderItem(ctx context.Context, orderID, productID int64, quantity float64, parameters map[string]any) (*entities.OrderItem, error)
 
 	// DeleteOrderItem удаляет позицию из заказа.
 	DeleteOrderItem(ctx context.Context, orderID, itemID int64) error
@@ -51,9 +48,6 @@ type OrderHandlers interface {
 	// DeleteOrder обрабатывает DELETE /orders/{id}.
 	DeleteOrder(c *gin.Context)
 
-	// ListOrderItems обрабатывает GET /orders/{id}/items.
-	ListOrderItems(c *gin.Context)
-
 	// AddOrderItem обрабатывает POST /orders/{id}/items.
 	AddOrderItem(c *gin.Context)
 
@@ -62,22 +56,21 @@ type OrderHandlers interface {
 }
 
 type createOrderRequest struct {
-	CustomerID int64   `json:"customer_id"`
-	DueDate    *string `json:"due_date"`
-	Comment    string  `json:"comment"`
+	CustomerID int64  `json:"customer_id"`
+	Comment    string `json:"comment"`
 }
 
 func (r createOrderRequest) toInput() entities.OrderCreateInput {
 	return entities.OrderCreateInput{
 		CustomerID: r.CustomerID,
-		DueDate:    r.DueDate,
 		Comment:    strings.TrimSpace(r.Comment),
 	}
 }
 
 type addOrderItemRequest struct {
-	ProductID int64   `json:"product_id"`
-	Quantity  float64 `json:"quantity"`
+	ProductID  int64          `json:"product_id"`
+	Quantity   float64        `json:"quantity"`
+	Parameters map[string]any `json:"parameters"`
 }
 
 type orderItemResponse struct {
@@ -163,12 +156,6 @@ func (h *orderHandlers) CreateOrder(c *gin.Context) {
 	if req.CustomerID <= 0 {
 		writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "customer_id must be positive")
 		return
-	}
-	if req.DueDate != nil {
-		if _, parseErr := time.Parse("2006-01-02", *req.DueDate); parseErr != nil {
-			writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "due_date must be in YYYY-MM-DD format")
-			return
-		}
 	}
 
 	created, err := h.uc.CreateOrder(c.Request.Context(), req.toInput())
@@ -275,28 +262,6 @@ func (h *orderHandlers) DeleteOrder(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
-// ListOrderItems обрабатывает GET /orders/{id}/items.
-func (h *orderHandlers) ListOrderItems(c *gin.Context) {
-	log, ok := getLogger(c)
-	if !ok {
-		return
-	}
-
-	orderID, err := getIDParam(c, "id")
-	if err != nil {
-		badRequest(c, log, apperrors.CodeInvalidID, err)
-		return
-	}
-
-	items, err := h.uc.ListOrderItems(c.Request.Context(), orderID)
-	if err != nil {
-		handleError(c, log, "failed to list order items", err)
-		return
-	}
-
-	c.JSON(http.StatusOK, newOrderItemsResponse(items))
-}
-
 // AddOrderItem обрабатывает POST /orders/{id}/items.
 func (h *orderHandlers) AddOrderItem(c *gin.Context) {
 	log, ok := getLogger(c)
@@ -322,8 +287,11 @@ func (h *orderHandlers) AddOrderItem(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "quantity must be a finite positive number")
 		return
 	}
+	if req.Parameters == nil {
+		req.Parameters = make(map[string]any)
+	}
 
-	item, err := h.uc.AddOrderItem(c.Request.Context(), orderID, req.ProductID, req.Quantity)
+	item, err := h.uc.AddOrderItem(c.Request.Context(), orderID, req.ProductID, req.Quantity, req.Parameters)
 	if err != nil {
 		handleError(c, log, "failed to add order item", err)
 		return

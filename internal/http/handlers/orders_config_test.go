@@ -63,21 +63,12 @@ func (s *stubProductService) GetFilteredProducts(_ context.Context, _ []entities
 type stubProductConfigService struct {
 	configResp  *entities.ProductConfig
 	configErr   error
-	variantResp *entities.Product
-	variantErr  error
 	gotTemplate int64
-	gotParams   map[string]any
 }
 
 func (s *stubProductConfigService) GetProductConfig(_ context.Context, templateID int64) (*entities.ProductConfig, error) {
 	s.gotTemplate = templateID
 	return s.configResp, s.configErr
-}
-
-func (s *stubProductConfigService) CreateProductVariant(_ context.Context, templateID int64, parameters map[string]any) (*entities.Product, error) {
-	s.gotTemplate = templateID
-	s.gotParams = parameters
-	return s.variantResp, s.variantErr
 }
 
 type stubOrderService struct {
@@ -90,6 +81,7 @@ type stubOrderService struct {
 	gotOrderID      int64
 	gotProductID    int64
 	gotQuantity     float64
+	gotParams       map[string]any
 	gotItemID       int64
 	gotLimit        int32
 	gotOffset       int32
@@ -122,15 +114,11 @@ func (s *stubOrderService) DeleteOrder(_ context.Context, id int64) error {
 	return s.err
 }
 
-func (s *stubOrderService) ListOrderItems(_ context.Context, orderID int64) ([]entities.OrderItem, error) {
-	s.gotOrderID = orderID
-	return s.items, s.err
-}
-
-func (s *stubOrderService) AddOrderItem(_ context.Context, orderID, productID int64, quantity float64) (*entities.OrderItem, error) {
+func (s *stubOrderService) AddOrderItem(_ context.Context, orderID, productID int64, quantity float64, parameters map[string]any) (*entities.OrderItem, error) {
 	s.gotOrderID = orderID
 	s.gotProductID = productID
 	s.gotQuantity = quantity
+	s.gotParams = parameters
 	return s.item, s.err
 }
 
@@ -452,57 +440,6 @@ func TestProductConfigHandlers(t *testing.T) {
 			t.Fatalf("expected enum value price=120.0, got %+v", enums[0])
 		}
 	})
-
-	t.Run("CreateProductVariant creates variant with nested base_product", func(t *testing.T) {
-		svc := &stubProductConfigService{
-			variantResp: &entities.Product{
-				ID:        77,
-				Name:      "Пиво Светлое",
-				Kind:      entities.ProductKindVariant,
-				ProdClass: entities.Class{ID: 3, Name: "Светлое", ParentID: &parentID},
-				BaseID:    10,
-				BaseProduct: &entities.ProductShort{
-					ID:             10,
-					Name:           "Пиво Светлое",
-					Kind:           entities.ProductKindTemplate,
-					Class:          &entities.ClassShort{ID: 3, Name: "Светлое", ParentID: &parentID},
-					Price:          100,
-					IsFinalProduct: true,
-				},
-				Price:          135,
-				IsFinalProduct: true,
-				Parameters:     map[string]any{"volume": 0.5, "cap": "Кроненпробка"},
-			},
-		}
-		h := NewProductConfigHandlers(svc)
-		r := newTestGinEngine(t)
-		r.POST("/api/products/:id/variants", h.CreateProductVariant)
-
-		rec := performJSONRequest(t, r, http.MethodPost, "/api/products/10/variants", map[string]any{
-			"parameters": map[string]any{
-				"volume": 0.5,
-				"cap":    "Кроненпробка",
-			},
-		})
-		if rec.Code != http.StatusCreated {
-			t.Fatalf("expected 201, got %d: %s", rec.Code, rec.Body.String())
-		}
-		if svc.gotTemplate != 10 || svc.gotParams["volume"] != 0.5 {
-			t.Fatalf("unexpected service call: template=%d params=%+v", svc.gotTemplate, svc.gotParams)
-		}
-
-		var body map[string]any
-		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
-			t.Fatalf("unmarshal variant: %v", err)
-		}
-		if body["kind"] != "variant" || body["price"].(float64) != 135 {
-			t.Fatalf("unexpected variant response: %+v", body)
-		}
-		base := body["base_product"].(map[string]any)
-		if base["kind"] != "template" || base["id"].(float64) != 10 {
-			t.Fatalf("unexpected base_product: %+v", base)
-		}
-	})
 }
 
 func TestCustomerHandlers(t *testing.T) {
@@ -623,23 +560,14 @@ func TestOrderHandlers(t *testing.T) {
 			t.Fatalf("expected 400 for non-positive customer_id, got %d", recBadCust.Code)
 		}
 
-		recBadDate := performJSONRequest(t, r, http.MethodPost, "/api/orders", map[string]any{
-			"customer_id": 1,
-			"due_date":    "01-12-2026",
-		})
-		if recBadDate.Code != http.StatusBadRequest {
-			t.Fatalf("expected 400 for invalid due_date, got %d", recBadDate.Code)
-		}
-
 		recCreate := performJSONRequest(t, r, http.MethodPost, "/api/orders", map[string]any{
 			"customer_id": 1,
-			"due_date":    "2026-12-10",
 			"comment":     "Доставка",
 		})
 		if recCreate.Code != http.StatusCreated {
 			t.Fatalf("expected 201, got %d: %s", recCreate.Code, recCreate.Body.String())
 		}
-		if svc.gotOrderInput.CustomerID != 1 || svc.gotOrderInput.DueDate == nil || *svc.gotOrderInput.DueDate != "2026-12-10" {
+		if svc.gotOrderInput.CustomerID != 1 || svc.gotOrderInput.Comment != "Доставка" {
 			t.Fatalf("unexpected CreateOrder input: %+v", svc.gotOrderInput)
 		}
 
@@ -695,7 +623,6 @@ func TestOrderHandlers(t *testing.T) {
 		}
 		h := NewOrderHandlers(svc)
 		r := newTestGinEngine(t)
-		r.GET("/api/orders/:id/items", h.ListOrderItems)
 		r.POST("/api/orders/:id/items", h.AddOrderItem)
 		r.DELETE("/api/orders/:id/items/:item_id", h.DeleteOrderItem)
 
@@ -716,14 +643,18 @@ func TestOrderHandlers(t *testing.T) {
 		}
 
 		recAdd := performJSONRequest(t, r, http.MethodPost, "/api/orders/1/items", map[string]any{
-			"product_id": 77,
+			"product_id": 10,
 			"quantity":   5.5,
+			"parameters": map[string]any{
+				"hop_profile": "Citra",
+				"dry_hops_g":  250,
+			},
 		})
 		if recAdd.Code != http.StatusCreated {
 			t.Fatalf("expected 201, got %d: %s", recAdd.Code, recAdd.Body.String())
 		}
-		if svc.gotOrderID != 1 || svc.gotProductID != 77 || svc.gotQuantity != 5.5 {
-			t.Fatalf("unexpected AddOrderItem args: order=%d product=%d qty=%v", svc.gotOrderID, svc.gotProductID, svc.gotQuantity)
+		if svc.gotOrderID != 1 || svc.gotProductID != 10 || svc.gotQuantity != 5.5 || svc.gotParams["hop_profile"] != "Citra" {
+			t.Fatalf("unexpected AddOrderItem args: order=%d product=%d qty=%v params=%+v", svc.gotOrderID, svc.gotProductID, svc.gotQuantity, svc.gotParams)
 		}
 		var itemBody map[string]any
 		if err := json.Unmarshal(recAdd.Body.Bytes(), &itemBody); err != nil {
@@ -734,11 +665,6 @@ func TestOrderHandlers(t *testing.T) {
 		}
 		if itemBody["product"].(map[string]any)["kind"] != "variant" || itemBody["unit_price"].(float64) != 135 || itemBody["quantity"].(float64) != 5.5 {
 			t.Fatalf("unexpected itemBody: %+v", itemBody)
-		}
-
-		recItems := performJSONRequest(t, r, http.MethodGet, "/api/orders/1/items", nil)
-		if recItems.Code != http.StatusOK {
-			t.Fatalf("expected 200, got %d", recItems.Code)
 		}
 
 		recDel := performJSONRequest(t, r, http.MethodDelete, "/api/orders/1/items/10", nil)

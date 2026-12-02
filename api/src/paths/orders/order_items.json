@@ -1,46 +1,10 @@
 {
-  "get": {
-    "tags": [
-      "Orders"
-    ],
-    "summary": "List order items",
-    "operationId": "listOrderItems",
-    "parameters": [
-      {
-        "$ref": "#/components/parameters/Id"
-      }
-    ],
-    "responses": {
-      "200": {
-        "description": "Позиции заказа",
-        "content": {
-          "application/json": {
-            "schema": {
-              "type": "array",
-              "items": {
-                "$ref": "#/components/schemas/OrderItem"
-              }
-            }
-          }
-        }
-      },
-      "400": {
-        "$ref": "#/components/responses/400_bad_request"
-      },
-      "404": {
-        "$ref": "#/components/responses/404_not_found"
-      },
-      "500": {
-        "$ref": "#/components/responses/500_internal_server_error"
-      }
-    }
-  },
   "post": {
     "tags": [
       "Orders"
     ],
     "summary": "Add product to order",
-    "description": "Добавляет финальное изделие (is_final_product=true, kind=simple или variant) в заказ в указанном количестве. unit_price вычисляется сервером.",
+    "description": "Добавляет финальное изделие (is_final_product=true) в заказ. Если указано изделие с kind=simple, оно добавляется напрямую. Если указан шаблон (kind=template), сервер валидирует переданные parameters против configurable_parameters шаблона, создаёт вариант исполнения (kind=variant), рассчитывает unit_price и добавляет созданный вариант в заказ в одной транзакции.",
     "operationId": "addOrderItem",
     "parameters": [
       {
@@ -53,6 +17,26 @@
         "application/json": {
           "schema": {
             "$ref": "#/components/schemas/OrderItemCreate"
+          },
+          "examples": {
+            "simple_product": {
+              "summary": "Добавление обычного изделия (kind=simple)",
+              "value": {
+                "product_id": 1,
+                "quantity": 10
+              }
+            },
+            "template_product": {
+              "summary": "Добавление шаблона с конфигурацией (создаёт variant на лету)",
+              "value": {
+                "product_id": 7,
+                "quantity": 5.5,
+                "parameters": {
+                  "hop_profile": "Citra + Mosaic",
+                  "dry_hops_g": 250
+                }
+              }
+            }
           }
         }
       }

@@ -17,7 +17,7 @@
             "template"
           ],
           "default": "simple",
-          "description": "Тип создаваемого изделия (по умолчанию simple). Варианты (variant) создаются только через POST /products/{id}/variants."
+          "description": "Тип создаваемого изделия (по умолчанию simple). Варианты (variant) создаются автоматически при добавлении шаблона в заказ через POST /orders/{id}/items."
         },
         "class": {
           "$ref": "#/components/schemas/ClassBase"
@@ -77,24 +77,23 @@
         }
       },
       "example": {
-        "kind": "template",
-        "name": "Светлый эль с сухим охмелением",
-        "class_id": 7,
+        "name": "Балтика 0",
+        "kind": "simple",
+        "class": {
+          "name": "Светлое"
+        },
+        "base_id": null,
+        "template_id": null,
+        "price": 100.5,
+        "amount": 100,
+        "units": "L",
+        "is_purchased": false,
         "is_final_product": true,
         "parameters": {
-          "batch_volume_l": 500
+          "volume": 12.5,
+          "city": "Москва"
         },
-        "configurable_parameters": {
-          "hop_profile": {
-            "required": true
-          },
-          "dry_hops_g": {
-            "required": true
-          },
-          "second_hop_addition_g": {
-            "required": false
-          }
-        }
+        "configurable_parameters": {}
       },
       "anyOf": [
         {
