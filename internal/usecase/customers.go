@@ -52,6 +52,9 @@ func (s *CustomerService) CreateCustomer(ctx context.Context, customer entities.
 	if err != nil {
 		return nil, err
 	}
+	if s.repo == nil {
+		return nil, apperrors.NotImplemented()
+	}
 
 	created, err := s.repo.InsertCustomer(ctx, customer)
 	if err != nil {
@@ -68,6 +71,9 @@ func (s *CustomerService) GetCustomers(ctx context.Context, limit, offset int32)
 	if limit < 1 || limit > 100 || offset < 0 {
 		return nil, apperrors.BadRequest("invalid pagination", nil)
 	}
+	if s.repo == nil {
+		return nil, apperrors.NotImplemented()
+	}
 	return s.repo.GetCustomers(ctx, limit, offset)
 }
 
@@ -75,6 +81,9 @@ func (s *CustomerService) GetCustomers(ctx context.Context, limit, offset int32)
 func (s *CustomerService) GetCustomerByID(ctx context.Context, id int64) (*entities.Customer, error) {
 	if id <= 0 {
 		return nil, apperrors.BadRequest("invalid customer id", nil)
+	}
+	if s.repo == nil {
+		return nil, apperrors.NotImplemented()
 	}
 	return customerResult(s.repo.GetCustomerByID(ctx, id))
 }
@@ -111,6 +120,9 @@ func (s *CustomerService) UpdateCustomer(ctx context.Context, id int64, updates 
 			return nil, apperrors.BadRequest(fmt.Sprintf("unknown customer field %q", field), nil)
 		}
 	}
+	if s.repo == nil {
+		return nil, apperrors.NotImplemented()
+	}
 	return customerResult(s.repo.UpdateCustomer(ctx, id, fields))
 }
 
@@ -129,6 +141,9 @@ func normalizeCustomerText(field, value string) (string, error) {
 func (s *CustomerService) DeleteCustomer(ctx context.Context, id int64) error {
 	if id <= 0 {
 		return apperrors.BadRequest("invalid customer id", nil)
+	}
+	if s.repo == nil {
+		return apperrors.NotImplemented()
 	}
 	err := s.repo.DeleteCustomer(ctx, id)
 	if _, ok := errors.AsType[*apperrors.AppError](err); ok {

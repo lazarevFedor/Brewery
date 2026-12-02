@@ -3,11 +3,53 @@
   "required": [
     "product",
     "range_parameters",
-    "enum_parameters"
+    "enum_parameters",
+    "fixed_parameters",
+    "constraints"
   ],
   "properties": {
     "product": {
       "$ref": "#/components/schemas/ProductShort"
+    },
+    "fixed_parameters": {
+      "type": "object",
+      "description": "Фиксированные значения параметров шаблона по именам полей. Сервер использует их при проверке конфигурации.",
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "number"
+          }
+        ]
+      },
+      "default": {},
+      "example": {
+        "batch_volume_l": 500
+      }
+    },
+    "constraints": {
+      "type": "array",
+      "description": "Краткий список правил шаблона для заказчика.",
+      "items": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "second_addition"
+          },
+          "message": {
+            "type": "string",
+            "example": "Вторая порция хмеля должна быть положительной и не превышать общую массу."
+          }
+        }
+      },
+      "default": []
     },
     "range_parameters": {
       "type": "array",

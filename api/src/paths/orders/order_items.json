@@ -4,7 +4,7 @@
       "Orders"
     ],
     "summary": "Add product to order",
-    "description": "Добавляет финальное изделие (is_final_product=true) в заказ. Если указано изделие с kind=simple, оно добавляется напрямую. Если указан шаблон (kind=template), сервер валидирует переданные parameters против configurable_parameters шаблона, создаёт вариант исполнения (kind=variant), рассчитывает unit_price и добавляет созданный вариант в заказ в одной транзакции.",
+    "description": "Добавляет финальное изделие (is_final_product=true) в заказ. Если указано изделие с kind=simple, оно добавляется напрямую. Для шаблона (kind=template) сервер проверяет переданные parameters и вычисляет все правила шаблона на фиксированных и выбранных значениях. Если все правила выполнены, сервер создаёт вариант исполнения (kind=variant), рассчитывает unit_price и добавляет вариант в заказ в одной транзакции.",
     "operationId": "addOrderItem",
     "parameters": [
       {
@@ -59,10 +59,48 @@
         "$ref": "#/components/responses/404_not_found"
       },
       "422": {
-        "$ref": "#/components/responses/422_validation_error"
+        "description": "Некорректные параметры конфигурации или нарушение правила шаблона. При нарушении правила ответ содержит rule_code и сообщение этого правила.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "rule_code": {
+                      "type": "string",
+                      "description": "Код нарушенного правила шаблона. Присутствует при нарушении правила."
+                    }
+                  }
+                }
+              ]
+            },
+            "examples": {
+              "invalid_parameters": {
+                "value": {
+                  "error": "VALIDATION_ERROR",
+                  "message": "Invalid parameter payload"
+                }
+              },
+              "constraint_violation": {
+                "value": {
+                  "error": "VALIDATION_ERROR",
+                  "message": "Вторая порция хмеля должна быть положительной и не превышать общую массу.",
+                  "rule_code": "second_addition"
+                }
+              }
+            }
+          }
+        }
       },
       "500": {
         "$ref": "#/components/responses/500_internal_server_error"
+      },
+      "501": {
+        "$ref": "#/components/responses/501_not_implemented"
       }
     }
   }

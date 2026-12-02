@@ -32,6 +32,10 @@
       "description": "Операции, связанные с изделиями"
     },
     {
+      "name": "Configuration",
+      "description": "Ограничения шаблонов изделий и библиотека функций для технолога"
+    },
+    {
       "name": "Materials",
       "description": "Операции, связанные с составом изделия (материалами)"
     },
@@ -713,6 +717,7 @@
           "Products"
         ],
         "summary": "Create product",
+        "description": "Для изделия kind=template можно передать карту правил constraints. Некорректная структура правила даёт 400, ошибка в выражении даёт 422.",
         "operationId": "createProduct",
         "security": [
           {
@@ -765,6 +770,14 @@
                     "parameters": {
                       "batch_volume_l": 500
                     },
+                    "constraints": {
+                      "second_addition": {
+                        "kind": "expr",
+                        "message": "Вторая порция хмеля должна быть положительной и не превышать общую массу.",
+                        "when": "is_set(second_hop_addition_g)",
+                        "assert": "second_hop_addition_g > 0 and second_hop_addition_g <= dry_hops_g"
+                      }
+                    },
                     "configurable_parameters": {
                       "hop_profile": {
                         "required": true
@@ -799,8 +812,14 @@
           "409": {
             "$ref": "#/components/responses/409_conflict"
           },
+          "422": {
+            "$ref": "#/components/responses/422_constraint_expression"
+          },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
           }
         }
       }
@@ -844,6 +863,7 @@
           "Products"
         ],
         "summary": "Update product",
+        "description": "Переданные правила из constraints проверяются с учётом изменений параметров шаблона в этом же запросе. Некорректная структура правила даёт 400, ошибка в выражении даёт 422.",
         "operationId": "updateProduct",
         "security": [
           {
@@ -885,8 +905,14 @@
           "409": {
             "$ref": "#/components/responses/409_conflict"
           },
+          "422": {
+            "$ref": "#/components/responses/422_constraint_expression"
+          },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
           }
         }
       },
@@ -931,7 +957,7 @@
           "Products"
         ],
         "summary": "Get configurable parameters for a template product",
-        "description": "Возвращает шаблон изделия, список его конфигурируемых параметров (configurable_parameters) с признаком обязательности required и ограничениями (min_val/max_val и допустимые значения перечислений).",
+        "description": "Возвращает шаблон изделия, его фиксированные значения, конфигурируемые параметры с признаком обязательности required, диапазонами min_val/max_val и допустимыми значениями перечислений, а также коды и сообщения правил шаблона.",
         "operationId": "getProductConfig",
         "parameters": [
           {
@@ -960,6 +986,179 @@
           },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
+          }
+        }
+      }
+    },
+    "/products/{id}/config/constraints": {
+      "get": {
+        "tags": [
+          "Configuration"
+        ],
+        "operationId": "getTemplateConstraints",
+        "summary": "Получить правила шаблона для редактирования",
+        "description": "Возвращает технологу исходный текст выражений и сообщение каждого правила под его постоянным кодом.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Правила выбранного шаблона.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateConstraintsResponse"
+                },
+                "examples": {
+                  "configured": {
+                    "summary": "Шаблон с правилом дозировки и необязательной второй порцией",
+                    "value": {
+                      "constraints": {
+                        "hop_dosage": {
+                          "kind": "expr",
+                          "message": "Дозировка хмеля должна быть от 1 до 3 г/л.",
+                          "assert": "RatioInRange(dry_hops_g, batch_volume_l, 1, 3)"
+                        },
+                        "second_addition": {
+                          "kind": "expr",
+                          "message": "Вторая порция должна быть положительной и не превышать общую массу.",
+                          "when": "is_set(second_hop_addition_g)",
+                          "assert": "second_hop_addition_g > 0 and second_hop_addition_g <= dry_hops_g"
+                        }
+                      }
+                    }
+                  },
+                  "empty": {
+                    "summary": "Шаблон без правил",
+                    "value": {
+                      "constraints": {}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400_bad_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_not_found"
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
+          }
+        }
+      }
+    },
+    "/config/functions/{code}": {
+      "put": {
+        "tags": [
+          "Configuration"
+        ],
+        "operationId": "putConfigFunction",
+        "summary": "Создать или заменить библиотечную функцию",
+        "description": "Технолог задаёт функцию для использования в правилах разных шаблонов. Если код уже существует, переданные аргументы, тип результата и текст формулы целиком заменяют прежнее определение.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "description": "Уникальное имя, по которому функция вызывается в выражениях.",
+            "schema": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "example": "RatioInRange"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfigFunctionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Функция создана."
+          },
+          "204": {
+            "description": "Определение существующей функции заменено."
+          },
+          "400": {
+            "description": "Некорректный код функции или структура тела запроса.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": "BAD_REQUEST",
+                  "message": "body must not be blank"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
+          },
+          "409": {
+            "description": "Изменение сигнатуры нарушает сохранённое правило или вызов в другой функции.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": "CONFLICT",
+                  "message": "RatioInRange is used by constraint hop_compatibility with four arguments"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Ошибка в формуле, несоответствие типов, повтор имени аргумента или цикл вызовов функций.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": "VALIDATION_ERROR",
+                  "message": "body must return boolean, got number"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
           }
         }
       }
@@ -2729,6 +2928,9 @@
           },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
           }
         }
       },
@@ -2764,6 +2966,9 @@
           },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
           }
         }
       }
@@ -2799,6 +3004,9 @@
           },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
           }
         }
       },
@@ -2842,6 +3050,9 @@
           },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
           }
         }
       },
@@ -2871,6 +3082,9 @@
           },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
           }
         }
       }
@@ -2928,6 +3142,9 @@
           },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
           }
         }
       },
@@ -2967,6 +3184,9 @@
           },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
           }
         }
       }
@@ -3002,6 +3222,9 @@
           },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
           }
         }
       },
@@ -3028,6 +3251,9 @@
           },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
           }
         }
       }
@@ -3038,7 +3264,7 @@
           "Orders"
         ],
         "summary": "Add product to order",
-        "description": "Добавляет финальное изделие (is_final_product=true) в заказ. Если указано изделие с kind=simple, оно добавляется напрямую. Если указан шаблон (kind=template), сервер валидирует переданные parameters против configurable_parameters шаблона, создаёт вариант исполнения (kind=variant), рассчитывает unit_price и добавляет созданный вариант в заказ в одной транзакции.",
+        "description": "Добавляет финальное изделие (is_final_product=true) в заказ. Если указано изделие с kind=simple, оно добавляется напрямую. Для шаблона (kind=template) сервер проверяет переданные parameters и вычисляет все правила шаблона на фиксированных и выбранных значениях. Если все правила выполнены, сервер создаёт вариант исполнения (kind=variant), рассчитывает unit_price и добавляет вариант в заказ в одной транзакции.",
         "operationId": "addOrderItem",
         "parameters": [
           {
@@ -3093,10 +3319,48 @@
             "$ref": "#/components/responses/404_not_found"
           },
           "422": {
-            "$ref": "#/components/responses/422_validation_error"
+            "description": "Некорректные параметры конфигурации или нарушение правила шаблона. При нарушении правила ответ содержит rule_code и сообщение этого правила.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "rule_code": {
+                          "type": "string",
+                          "description": "Код нарушенного правила шаблона. Присутствует при нарушении правила."
+                        }
+                      }
+                    }
+                  ]
+                },
+                "examples": {
+                  "invalid_parameters": {
+                    "value": {
+                      "error": "VALIDATION_ERROR",
+                      "message": "Invalid parameter payload"
+                    }
+                  },
+                  "constraint_violation": {
+                    "value": {
+                      "error": "VALIDATION_ERROR",
+                      "message": "Вторая порция хмеля должна быть положительной и не превышать общую массу.",
+                      "rule_code": "second_addition"
+                    }
+                  }
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
           }
         }
       }
@@ -3128,6 +3392,9 @@
           },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
           }
         }
       }
@@ -3762,6 +4029,13 @@
                   "$ref": "#/components/schemas/ConfigurableParameterSpec"
                 }
               },
+              "constraints": {
+                "type": "object",
+                "description": "Ограничения шаблона изделия (kind=template). Ключ объекта — постоянный код правила.",
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/ConstraintInput"
+                }
+              },
               "class_id": {
                 "type": "integer",
                 "minimum": 1
@@ -3868,6 +4142,27 @@
                   ]
                 }
               },
+              "constraints": {
+                "type": "object",
+                "description": "Изменения правил по кодам для изделия с итоговым kind=template. Пропущенный код сохраняет правило, объект создаёт или целиком заменяет правило, null удаляет его. Пустой объект сохраняет все правила.",
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ConstraintInput"
+                    },
+                    {
+                      "type": "object",
+                      "nullable": true,
+                      "enum": [
+                        null
+                      ]
+                    }
+                  ]
+                },
+                "example": {
+                  "second_addition": null
+                }
+              },
               "configurable_parameters": {
                 "type": "object",
                 "description": "Updates only the supplied configurable parameter specs (for template products); null removes an entry from configurable_parameters.",
@@ -3896,16 +4191,210 @@
           }
         ]
       },
+      "ConstraintInput": {
+        "type": "object",
+        "description": "Исходное правило шаблона. Технолог использует имена фиксированных и конфигурируемых параметров, константы, арифметику, сравнения, and, or, not, in, is_set и библиотечные функции. Сервер проверяет выражения и компилирует их при сохранении.",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "message",
+          "assert"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "expr"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Сообщение для заказчика при нарушении правила."
+          },
+          "assert": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Выражение типа boolean. Значение true означает, что проверка пройдена."
+          },
+          "when": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Необязательное условие типа boolean. При false правило пройдено без вычисления assert. При true или при отсутствии when вычисляется assert."
+          }
+        },
+        "example": {
+          "kind": "expr",
+          "message": "Дозировка хмеля должна быть от 1 до 3 г/л.",
+          "assert": "RatioInRange(dry_hops_g, batch_volume_l, 1, 3)"
+        }
+      },
+      "TemplateConstraintsResponse": {
+        "type": "object",
+        "required": [
+          "constraints"
+        ],
+        "properties": {
+          "constraints": {
+            "type": "object",
+            "description": "Редактируемые правила по постоянному непустому коду. Если у шаблона нет правил, возвращается пустой объект.",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ConstraintInput"
+            }
+          }
+        }
+      },
+      "ConfigValueType": {
+        "type": "string",
+        "enum": [
+          "number",
+          "string",
+          "boolean",
+          "enum"
+        ]
+      },
+      "FunctionArgument": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "type"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Имя аргумента в теле формулы."
+          },
+          "type": {
+            "$ref": "#/components/schemas/ConfigValueType"
+          },
+          "enum_parameter_id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "ID параметра перечисления, если аргумент типа enum связан с конкретным справочником."
+          }
+        },
+        "anyOf": [
+          {
+            "not": {
+              "required": [
+                "enum_parameter_id"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "type": {
+                "enum": [
+                  "enum"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "ConfigFunctionInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "arguments",
+          "result_type",
+          "body"
+        ],
+        "properties": {
+          "arguments": {
+            "type": "array",
+            "description": "Аргументы в порядке вызова. Имена уникальны внутри функции. Для функции без аргументов передаётся пустой массив.",
+            "items": {
+              "$ref": "#/components/schemas/FunctionArgument"
+            }
+          },
+          "result_type": {
+            "$ref": "#/components/schemas/ConfigValueType"
+          },
+          "body": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Текст формулы, в которой имена параметров обозначают формальные аргументы. Тип выражения должен совпадать с result_type."
+          }
+        },
+        "example": {
+          "arguments": [
+            {
+              "name": "mass",
+              "type": "number"
+            },
+            {
+              "name": "volume",
+              "type": "number"
+            },
+            {
+              "name": "lo",
+              "type": "number"
+            },
+            {
+              "name": "hi",
+              "type": "number"
+            }
+          ],
+          "result_type": "boolean",
+          "body": "volume > 0 and mass / volume >= lo and mass / volume <= hi"
+        }
+      },
       "ProductConfig": {
         "type": "object",
         "required": [
           "product",
           "range_parameters",
-          "enum_parameters"
+          "enum_parameters",
+          "fixed_parameters",
+          "constraints"
         ],
         "properties": {
           "product": {
             "$ref": "#/components/schemas/ProductShort"
+          },
+          "fixed_parameters": {
+            "type": "object",
+            "description": "Фиксированные значения параметров шаблона по именам полей. Сервер использует их при проверке конфигурации.",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "default": {},
+            "example": {
+              "batch_volume_l": 500
+            }
+          },
+          "constraints": {
+            "type": "array",
+            "description": "Краткий список правил шаблона для заказчика.",
+            "items": {
+              "type": "object",
+              "required": [
+                "code",
+                "message"
+              ],
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "example": "second_addition"
+                },
+                "message": {
+                  "type": "string",
+                  "example": "Вторая порция хмеля должна быть положительной и не превышать общую массу."
+                }
+              }
+            },
+            "default": []
           },
           "range_parameters": {
             "type": "array",
@@ -5288,6 +5777,20 @@
       }
     },
     "responses": {
+      "401_unauthorized": {
+        "description": "Токен доступа отсутствует или недействителен.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            },
+            "example": {
+              "error": "UNAUTHORIZED",
+              "message": "missing token"
+            }
+          }
+        }
+      },
       "403_unauthorized": {
         "description": "Unauthorized",
         "content": {
@@ -5298,6 +5801,20 @@
             "example": {
               "error": "Unauthorized",
               "message": "Unauthorized"
+            }
+          }
+        }
+      },
+      "501_not_implemented": {
+        "description": "Для операции ещё не подключена необходимая реализация.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            },
+            "example": {
+              "error": "NOT_IMPLEMENTED",
+              "message": "Not implemented yet"
             }
           }
         }
@@ -5354,6 +5871,20 @@
             "example": {
               "error": "NOT_FOUND",
               "message": "Resource with id=1 not found"
+            }
+          }
+        }
+      },
+      "422_constraint_expression": {
+        "description": "Ошибка в выражении правила. Поле message содержит путь к выражению в запросе.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            },
+            "example": {
+              "error": "VALIDATION_ERROR",
+              "message": "constraints.hop_compatibility.assert: expected boolean expression, got number"
             }
           }
         }

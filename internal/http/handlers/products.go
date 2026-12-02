@@ -4,6 +4,7 @@ import (
 	"Brewery/internal/apperrors"
 	"Brewery/internal/entities"
 	"context"
+	"encoding/json"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -13,9 +14,11 @@ import (
 // ProductService определяет бизнес-логику работы с изделиями, которая нужна HTTP-слою.
 type ProductService interface {
 	CreateProduct(ctx context.Context, product entities.Product) (*entities.Product, error)
+	CreateProductWithConstraints(ctx context.Context, product entities.Product, rules map[string]entities.ConstraintInput) (*entities.Product, error)
 	GetProducts(ctx context.Context, limit, offset int32) ([]entities.Product, error)
 	GetProductByID(ctx context.Context, id int64) (*entities.Product, error)
 	UpdateProduct(ctx context.Context, id int64, updates map[string]any) (*entities.Product, error)
+	UpdateProductWithConstraints(ctx context.Context, id int64, updates map[string]any, rules map[string]*entities.ConstraintInput) (*entities.Product, error)
 	DeleteProduct(ctx context.Context, id int64) error
 	GetProductsByClass(ctx context.Context, classID int64, limit, offset int32) ([]entities.Product, error)
 	GetFilteredProducts(ctx context.Context, filters []entities.FilterParameter, classID *uint, limit, offset int32) ([]entities.Product, error)
@@ -84,6 +87,7 @@ type productCreateRequest struct {
 	IsFinalProduct         bool                                          `json:"is_final_product"`
 	Parameters             map[string]any                                `json:"parameters"`
 	ConfigurableParameters map[string]entities.ConfigurableParameterSpec `json:"configurable_parameters"`
+	Constraints            json.RawMessage                               `json:"constraints"`
 	Amount                 float32                                       `json:"amount"`
 	Units                  string                                        `json:"units"`
 }
@@ -240,6 +244,10 @@ func (h *productHandlers) CreateProduct(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "configurable_parameters are only allowed for template products")
 		return
 	}
+	if req.Constraints != nil && effectiveKind != entities.ProductKindTemplate {
+		writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "constraints are only allowed for template products")
+		return
+	}
 	for field := range req.ConfigurableParameters {
 		if _, exists := req.Parameters[field]; exists {
 			writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "parameter "+field+" cannot be in both parameters and configurable_parameters")
@@ -262,9 +270,29 @@ func (h *productHandlers) CreateProduct(c *gin.Context) {
 		return
 	}
 
-	created, err := h.uc.CreateProduct(c.Request.Context(), req.toEntity())
+	ctx := c.Request.Context()
+	var created *entities.Product
+	var err error
+	if req.Constraints == nil {
+		created, err = h.uc.CreateProduct(ctx, req.toEntity())
+	} else {
+		rules, parseErr := decodeConstraintMap(req.Constraints, false)
+		if parseErr != nil {
+			handleError(c, log, "invalid product constraints", parseErr)
+			return
+		}
+		input := make(map[string]entities.ConstraintInput, len(rules))
+		for code, rule := range rules {
+			input[code] = *rule
+		}
+		created, err = h.uc.CreateProductWithConstraints(ctx, req.toEntity(), input)
+	}
 	if err != nil {
 		handleError(c, log, "failed to create product", err)
+		return
+	}
+	if created == nil {
+		writeError(c, http.StatusInternalServerError, apperrors.CodeInternalError, "Unexpected error occurred")
 		return
 	}
 
@@ -322,9 +350,33 @@ func (h *productHandlers) UpdateProduct(c *gin.Context) {
 		return
 	}
 
-	updated, err := h.uc.UpdateProduct(c.Request.Context(), id, updates)
+	var updated *entities.Product
+	if rawRules, provided := updates["constraints"]; provided {
+		if kind, present := updates["kind"]; present && kind != string(entities.ProductKindTemplate) {
+			writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "constraints are only allowed for template products")
+			return
+		}
+		raw, encodeErr := json.Marshal(rawRules)
+		if encodeErr != nil {
+			handleError(c, log, "failed to encode product constraints", apperrors.Internal(encodeErr))
+			return
+		}
+		rules, parseErr := decodeConstraintMap(raw, true)
+		if parseErr != nil {
+			handleError(c, log, "invalid product constraints", parseErr)
+			return
+		}
+		delete(updates, "constraints")
+		updated, err = h.uc.UpdateProductWithConstraints(c.Request.Context(), id, updates, rules)
+	} else {
+		updated, err = h.uc.UpdateProduct(c.Request.Context(), id, updates)
+	}
 	if err != nil {
 		handleError(c, log, "failed to update product", err)
+		return
+	}
+	if updated == nil {
+		writeError(c, http.StatusInternalServerError, apperrors.CodeInternalError, "Unexpected error occurred")
 		return
 	}
 

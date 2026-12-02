@@ -43,6 +43,8 @@ type productConfigResponse struct {
 	Product         productShortResponse                 `json:"product"`
 	RangeParameters []configurableRangeParameterResponse `json:"range_parameters"`
 	EnumParameters  []configurableEnumParameterResponse  `json:"enum_parameters"`
+	FixedParameters map[string]any                       `json:"fixed_parameters"`
+	Constraints     []entities.ConstraintSummary         `json:"constraints"`
 }
 
 func newProductConfigResponse(cfg entities.ProductConfig) productConfigResponse {
@@ -72,10 +74,21 @@ func newProductConfigResponse(cfg entities.ProductConfig) productConfigResponse 
 		})
 	}
 
+	fixed := cfg.FixedParameters
+	if fixed == nil {
+		fixed = map[string]any{}
+	}
+	constraints := cfg.Constraints
+	if constraints == nil {
+		constraints = []entities.ConstraintSummary{}
+	}
+
 	return productConfigResponse{
 		Product:         newProductShortResponse(cfg.Product),
 		RangeParameters: ranges,
 		EnumParameters:  enums,
+		FixedParameters: fixed,
+		Constraints:     constraints,
 	}
 }
 

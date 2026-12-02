@@ -8,6 +8,7 @@ import (
 	"Brewery/internal/http/routers"
 	"Brewery/internal/repository/class"
 	"Brewery/internal/repository/operation"
+	"Brewery/internal/repository/product"
 	"Brewery/internal/usecase"
 	"Brewery/migrator"
 	"Brewery/pkg/logger"
@@ -56,7 +57,7 @@ func main() {
 	}
 
 	classRepo := class.NewClassRepository(pool)
-	productRepo := usecase.NewProductRepository(pool)
+	productRepo := product.NewRepository(pool)
 	materialRepo := usecase.NewMaterialRepository(pool)
 	historyRepo := usecase.NewHistoryRecordRepository(pool)
 	enumParametersRepo := usecase.NewEnumParametersRepository(pool)
@@ -66,6 +67,13 @@ func main() {
 	aggregateRepo := usecase.NewAggregateRepository(pool)
 	equipmentRepo := usecase.NewEquipmentRepository(pool)
 	operationRepo := operation.NewRepository(pool)
+
+	// Здесь подключаются PostgreSQL-репозитории после реализации их контрактов.
+	var (
+		customerRepo    usecase.CustomerRepository
+		orderRepo       usecase.OrderRepository
+		constraintsRepo usecase.ConstraintsRepository
+	)
 
 	classService := usecase.NewClassService(classRepo, classParametersRepo)
 	productService := usecase.NewProductService(productRepo, enumValuesRepo, classParametersRepo, classRepo, materialRepo)
@@ -77,6 +85,9 @@ func main() {
 	aggregateService := usecase.NewAggregateService(aggregateRepo)
 	equipmentService := usecase.NewEquipmentService(equipmentRepo)
 	operationService := usecase.NewOperationService(operationRepo, materialRepo, productRepo, classRepo, classParametersRepo, enumValuesRepo)
+	customerService := usecase.NewCustomerService(customerRepo)
+	orderService := usecase.NewOrderService(orderRepo, productRepo)
+	constraintsService := usecase.NewConstraintsService(constraintsRepo)
 
 	engine := gin.New()
 	engine.Use(gin.Recovery())
@@ -108,6 +119,10 @@ func main() {
 	h := handlers.Handlers{
 		ClassHandler:           handlers.NewClassHandlers(classService),
 		ProductHandler:         handlers.NewProductHandlers(productService),
+		ProductConfigHandler:   handlers.NewProductConfigHandlers(productService),
+		ConfigurationHandler:   handlers.NewConfigurationHandlers(constraintsService),
+		CustomerHandler:        handlers.NewCustomerHandlers(customerService),
+		OrderHandler:           handlers.NewOrderHandlers(orderService),
 		MaterialHandler:        handlers.NewMaterialHandlers(materialService),
 		HistoryHandler:         handlers.NewHistoryHandlers(historyService),
 		EnumParametersHandler:  handlers.NewEnumParametersHandlers(enumParametersService),

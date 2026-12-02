@@ -3,7 +3,6 @@ package usecase
 import (
 	"Brewery/internal/apperrors"
 	"Brewery/internal/entities"
-	"Brewery/internal/repository/product"
 	"context"
 	"errors"
 	"fmt"
@@ -12,9 +11,9 @@ import (
 	"net/http"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+// ProductRepository предоставляет операции каталога изделий.
 type ProductRepository interface {
 	InsertProduct(ctx context.Context, product entities.Product, values []entities.ParameterValue) (*entities.Product, error)
 	GetProducts(ctx context.Context, limit, offset int32) ([]entities.Product, error)
@@ -23,11 +22,17 @@ type ProductRepository interface {
 	DeleteProduct(ctx context.Context, id int64) error
 	GetProductsByClass(ctx context.Context, classID int64, limit, offset int32) ([]entities.Product, error)
 	GetFilteredProducts(ctx context.Context, filters []entities.FilterParameter, classID *uint, limit int32, offset int32) ([]entities.Product, error)
-}
 
-// NewProductRepository создает новый экземпляр ProductRepository с использованием предоставленного пула соединений к базе данных.
-func NewProductRepository(pool *pgxpool.Pool) ProductRepository {
-	return product.NewRepository(pool)
+	// WithTemplateWriteTx выполняет запись изделия, параметров, состава и правил в одной транзакции.
+	// Оба репозитория, переданные в write, используют эту транзакцию.
+	// Компиляция видит итоговую конфигурацию шаблона, включая изменения параметров в этой записи.
+	// Конкурентные изменения шаблона и зависимостей не должны оставлять несогласованные правила.
+	// Ошибка write откатывает все изменения.
+	WithTemplateWriteTx(ctx context.Context, write func(ProductRepository, ConstraintsRepository) error) error
+
+	// GetProductConfig возвращает фиксированные значения, доступные параметры и краткий список правил.
+	// Отсутствующее изделие даёт ошибку поиска, изделие другого типа — ошибку валидации.
+	GetProductConfig(ctx context.Context, templateID int64) (*entities.ProductConfig, error)
 }
 
 type ProductService struct {
@@ -75,11 +80,25 @@ func (ps *ProductService) ensureRepo() error {
 }
 
 func (ps *ProductService) CreateProduct(ctx context.Context, p entities.Product) (*entities.Product, error) {
+	return ps.createProduct(ctx, p, nil)
+}
+
+func (ps *ProductService) createProduct(ctx context.Context, p entities.Product, rules map[string]*entities.ConstraintInput) (*entities.Product, error) {
 	if err := ps.ensureRepo(); err != nil {
 		return nil, err
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, fmt.Errorf("request cancelled: %w", err)
+	}
+
+	if p.Kind == "" {
+		p.Kind = entities.ProductKindSimple
+	}
+	if p.Kind != entities.ProductKindSimple && p.Kind != entities.ProductKindTemplate {
+		return nil, apperrors.BadRequest("product kind must be simple or template", nil)
+	}
+	if p.TemplateID != nil {
+		return nil, apperrors.BadRequest("template_id is only allowed for variants", nil)
 	}
 
 	p, err := ps.ValidateProductCreation(ctx, p)
@@ -92,7 +111,25 @@ func (ps *ProductService) CreateProduct(ctx context.Context, p entities.Product)
 		return nil, err
 	}
 	p.Parameters = canonical
-	createdProduct, err := ps.repo.InsertProduct(ctx, p, values)
+	if err = ps.validateConfigurableParameters(ctx, p.Kind, p.ProdClass.ID, p.ConfigurableParameters, canonical); err != nil {
+		return nil, err
+	}
+	var createdProduct *entities.Product
+	if p.Kind == entities.ProductKindTemplate {
+		err = ps.repo.WithTemplateWriteTx(ctx, func(products ProductRepository, constraints ConstraintsRepository) error {
+			created, insertErr := products.InsertProduct(ctx, p, values)
+			if insertErr != nil {
+				return insertErr
+			}
+			if created == nil || created.ID <= 0 || created.Kind != entities.ProductKindTemplate {
+				return errors.New("repository did not return the created template")
+			}
+			createdProduct = created
+			return applyTemplateRules(ctx, constraints, created.ID, rules, nil)
+		})
+	} else {
+		createdProduct, err = ps.repo.InsertProduct(ctx, p, values)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to create product: %w", err)
 	}
@@ -122,28 +159,48 @@ func (ps *ProductService) GetProducts(ctx context.Context, limit, offset int32) 
 }
 
 func (ps *ProductService) UpdateProduct(ctx context.Context, id int64, updates map[string]any) (*entities.Product, error) {
-	if err := ps.ensureRepo(); err != nil {
+	return ps.updateProduct(ctx, id, updates, nil)
+}
+
+func (ps *ProductService) updateProduct(ctx context.Context, id int64, updates map[string]any, rules map[string]*entities.ConstraintInput) (*entities.Product, error) {
+	current, err := ps.GetProductByID(ctx, id)
+	if err != nil {
 		return nil, err
 	}
-	if err := ctx.Err(); err != nil {
-		return nil, fmt.Errorf("request cancelled: %w", err)
+	kind, configChanged := productPatchConfiguration(current.Kind, updates)
+	if rules != nil && kind != entities.ProductKindTemplate {
+		return nil, apperrors.BadRequest("constraints are only allowed for template products", nil)
+	}
+	if rules == nil && (!configChanged || (current.Kind != entities.ProductKindTemplate && kind != entities.ProductKindTemplate)) {
+		return ps.writeProductPatch(ctx, current, updates)
+	}
+	if len(updates) == 0 && len(rules) == 0 {
+		return current, nil
 	}
 
-	if id <= 0 {
-		return nil, apperrors.BadRequest("invalid product id", nil)
-	}
-
-	current, err := ps.repo.GetProductByID(ctx, id)
-	if productResourceNotFound(err) || (err == nil && current == nil) {
-		return nil, apperrors.NotFound("product not found", err)
-	}
+	var updated *entities.Product
+	err = ps.repo.WithTemplateWriteTx(ctx, func(products ProductRepository, constraints ConstraintsRepository) error {
+		txService := *ps
+		txService.repo = products
+		var writeErr error
+		updated, writeErr = txService.updateTemplate(ctx, id, updates, rules, constraints)
+		return writeErr
+	})
 	if err != nil {
-		return nil, fmt.Errorf("failed to get product: %w", err)
+		return nil, fmt.Errorf("failed to update template: %w", err)
 	}
+	return updated, nil
+}
 
-	err = ps.ValidateUpdates(ctx, updates)
-	if err != nil {
+func (ps *ProductService) writeProductPatch(ctx context.Context, current *entities.Product, updates map[string]any) (*entities.Product, error) {
+	id := current.ID
+	updates = maps.Clone(updates)
+	if err := ps.ValidateUpdates(ctx, updates); err != nil {
 		return nil, fmt.Errorf("failed to validate updates: %w", err)
+	}
+	kind, configChanged := productPatchConfiguration(current.Kind, updates)
+	if err := validateProductKindPatch(current, kind, updates); err != nil {
+		return nil, err
 	}
 
 	changes := entities.ProductUpdate{
@@ -152,6 +209,14 @@ func (ps *ProductService) UpdateProduct(ctx context.Context, id int64, updates m
 		ExpectedBaseID:  current.BaseID,
 	}
 	delete(changes.Fields, "parameters")
+	delete(changes.Fields, "configurable_parameters")
+	if configChanged {
+		expectedKind := current.Kind
+		if expectedKind == "" {
+			expectedKind = entities.ProductKindSimple
+		}
+		changes.ExpectedKind = &expectedKind
+	}
 	classID := current.ProdClass.ID
 	if newClassID, ok := updates["class_id"].(int64); ok && newClassID != classID {
 		class, err := ps.classRepo.GetClassByID(ctx, newClassID)
@@ -164,6 +229,18 @@ func (ps *ProductService) UpdateProduct(ctx context.Context, id int64, updates m
 		classID = class.ID
 	}
 	patch, _ := updates["parameters"].(map[string]any)
+	if configChanged {
+		rawConfig, _ := updates["configurable_parameters"].(map[string]any)
+		configPatch, err := configurableParameterPatch(rawConfig)
+		if err != nil {
+			return nil, err
+		}
+		changes.ConfigurableParameters = configPatch
+		if err = ps.validateConfigurableParameters(ctx, kind, classID,
+			configurableParametersAfterPatch(current.ConfigurableParameters, configPatch), fixedParametersAfterPatch(current.Parameters, patch)); err != nil {
+			return nil, err
+		}
+	}
 	parameterChanges, candidate := prepareParameterPatch(current.ProdClass.ID, classID, current.Parameters, patch)
 	values, _, err := resolveClassParameters(ctx, ps.classParametersRepo, ps.enumValuesRepo, classID, candidate)
 	if err != nil {
@@ -370,9 +447,22 @@ func (ps *ProductService) ValidateUpdates(ctx context.Context, updates map[strin
 			if _, ok := updates[key].(bool); !ok {
 				return apperrors.BadRequest(fmt.Sprintf("%s must be a boolean", key), nil)
 			}
-		case "parameters":
+		case "parameters", "configurable_parameters":
 			if value, ok := updates[key].(map[string]any); !ok || value == nil {
-				return apperrors.BadRequest("parameters must be an object; use null for an individual value to remove it", nil)
+				return apperrors.BadRequest(key+" must be an object; use null for an individual value to remove it", nil)
+			}
+		case "kind":
+			kind, ok := updates[key].(string)
+			if !ok || !entities.ProductKind(kind).Valid() {
+				return apperrors.BadRequest("invalid product kind", nil)
+			}
+		case "template_id":
+			if updates[key] != nil {
+				id, ok := toInt64Value(updates[key])
+				if !ok || id <= 0 {
+					return apperrors.BadRequest("template_id must be a positive integer", nil)
+				}
+				updates[key] = id
 			}
 		case "units":
 			units, _ := updates[key]

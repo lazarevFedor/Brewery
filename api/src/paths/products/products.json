@@ -50,6 +50,7 @@
       "Products"
     ],
     "summary": "Create product",
+    "description": "Для изделия kind=template можно передать карту правил constraints. Некорректная структура правила даёт 400, ошибка в выражении даёт 422.",
     "operationId": "createProduct",
     "security": [
       {
@@ -102,6 +103,14 @@
                 "parameters": {
                   "batch_volume_l": 500
                 },
+                "constraints": {
+                  "second_addition": {
+                    "kind": "expr",
+                    "message": "Вторая порция хмеля должна быть положительной и не превышать общую массу.",
+                    "when": "is_set(second_hop_addition_g)",
+                    "assert": "second_hop_addition_g > 0 and second_hop_addition_g <= dry_hops_g"
+                  }
+                },
                 "configurable_parameters": {
                   "hop_profile": {
                     "required": true
@@ -136,8 +145,14 @@
       "409": {
         "$ref": "#/components/responses/409_conflict"
       },
+      "422": {
+        "$ref": "#/components/responses/422_constraint_expression"
+      },
       "500": {
         "$ref": "#/components/responses/500_internal_server_error"
+      },
+      "501": {
+        "$ref": "#/components/responses/501_not_implemented"
       }
     }
   }

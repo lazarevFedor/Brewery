@@ -18,4 +18,6 @@ type ProductConfig struct {
 	Product         ProductShort                 `json:"product"`
 	RangeParameters []ConfigurableRangeParameter `json:"range_parameters"`
 	EnumParameters  []ConfigurableEnumParameter  `json:"enum_parameters"`
+	FixedParameters map[string]any               `json:"fixed_parameters"`
+	Constraints     []ConstraintSummary          `json:"constraints"`
 }

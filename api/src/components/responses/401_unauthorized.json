@@ -1,0 +1,9 @@
+{
+  "description": "Токен доступа отсутствует или недействителен.",
+  "content": {
+    "application/json": {
+      "schema": { "$ref": "#/components/schemas/ErrorResponse" },
+      "example": { "error": "UNAUTHORIZED", "message": "missing token" }
+    }
+  }
+}

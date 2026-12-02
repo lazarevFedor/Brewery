@@ -1,0 +1,14 @@
+{
+  "description": "Ошибка в выражении правила. Поле message содержит путь к выражению в запросе.",
+  "content": {
+    "application/json": {
+      "schema": {
+        "$ref": "#/components/schemas/ErrorResponse"
+      },
+      "example": {
+        "error": "VALIDATION_ERROR",
+        "message": "constraints.hop_compatibility.assert: expected boolean expression, got number"
+      }
+    }
+  }
+}
