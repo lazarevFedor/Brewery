@@ -33,6 +33,14 @@ type ConstraintsRepository interface {
 	// с зависимыми правилами или функциями возвращает конфликт. Флаг created различает создание и замену.
 	UpsertConfigFunction(ctx context.Context, function entities.ConfigFunction) (created bool, err error)
 
+	// WithConfigFunctionsTx нужна для атомарного обновления библиотечной функции.
+	// Usecase читает текущие сигнатуры, компилирует формулу, проверяет типы и циклы, затем сохраняет результат.
+	// Репозиторий выполняет эти шаги в одной транзакции. При конкурентной записи он должен обеспечить согласованность прочитанных сигнатур с тем, что будет сохранено.
+	// Аргумент write func(ConstraintsRepository) error — функция обратного вызова.
+	// Usecase передаёт в неё шаги обновления, а репозиторий вызывает её и передаёт экземпляр ConstraintsRepository, привязанный к транзакции.
+	// Если write возвращает ошибку, репозиторий откатывает транзакцию. Если возвращает nil, репозиторий пытается её зафиксировать.
+	WithConfigFunctionsTx(ctx context.Context, write func(ConstraintsRepository) error) error
+
 	// IsParameterReferenced проверяет перед удалением числового или перечисляемого параметра,
 	// используют ли его правила или функции. Тип задаётся entities.RangeParameterType или entities.EnumParameterType.
 	IsParameterReferenced(ctx context.Context, parameterType int, parameterID int64) (bool, error)
