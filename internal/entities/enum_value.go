@@ -2,9 +2,11 @@
 package entities
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
+	"math/big"
 	"strconv"
 )
 
@@ -99,6 +101,15 @@ func enumValueToRaw(valueType EnumType, value any) (string, error) {
 		return str, nil
 	case EnumValueTypeInt:
 		switch v := value.(type) {
+		case json.Number:
+			if integer, err := v.Int64(); err == nil {
+				return strconv.FormatInt(integer, 10), nil
+			}
+			exact, ok := new(big.Rat).SetString(v.String())
+			if !ok || !exact.IsInt() || !exact.Num().IsInt64() {
+				return "", fmt.Errorf("invalid enum value type %s: expected an integer in int64 range", valueType)
+			}
+			return exact.Num().String(), nil
 		case int:
 			return strconv.Itoa(v), nil
 		case int8:
@@ -145,6 +156,12 @@ func enumValueToRaw(valueType EnumType, value any) (string, error) {
 		}
 	case EnumValueTypeFloat:
 		switch v := value.(type) {
+		case json.Number:
+			parsed, err := v.Float64()
+			if err != nil {
+				return "", fmt.Errorf("invalid enum value type %s: %w", valueType, err)
+			}
+			return formatEnumFloat(parsed, 64)
 		case float32:
 			return formatEnumFloat(float64(v), 32)
 		case float64:

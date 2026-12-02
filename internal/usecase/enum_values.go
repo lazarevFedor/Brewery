@@ -6,6 +6,7 @@ import (
 	"Brewery/internal/entities"
 	"Brewery/internal/repository"
 	"context"
+	"encoding/json"
 	"fmt"
 	"math"
 
@@ -112,7 +113,9 @@ func (s *EnumValuesService) UpdateEnumValue(ctx context.Context, id uint, update
 	for field, value := range updates {
 		switch field {
 		case "value":
-			if _, isString := value.(string); !isString {
+			switch value.(type) {
+			case string, json.Number:
+			default:
 				number, isNumber := toFloat64Value(value)
 				if !isNumber || math.IsNaN(number) || math.IsInf(number, 0) {
 					return apperrors.BadRequest("value must be a string or finite number", nil)

@@ -57,7 +57,7 @@ func (h *enumValuesHandlers) CreateEnumValue(c *gin.Context) {
 	}
 
 	var req enumValue
-	if !bindJSON(c, &req) {
+	if !bindJSONUseNumber(c, &req) {
 		return
 	}
 
@@ -122,7 +122,7 @@ func (h *enumValuesHandlers) UpdateEnumValue(c *gin.Context) {
 		return
 	}
 
-	updates, ok := bindUpdates(c)
+	updates, ok := bindUpdatesPreservingNumbers(c, "value")
 	if !ok {
 		return
 	}

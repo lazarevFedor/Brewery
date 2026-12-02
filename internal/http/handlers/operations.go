@@ -4,7 +4,6 @@ import (
 	"Brewery/internal/apperrors"
 	"Brewery/internal/entities"
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -280,7 +279,7 @@ func (h *operationHandlers) CreateOperation(c *gin.Context) {
 	}
 
 	var req operationCreateRequest
-	if !bindOperationJSON(c, &req) {
+	if !bindJSONUseNumber(c, &req) {
 		return
 	}
 
@@ -361,7 +360,7 @@ func (h *operationHandlers) UpdateOperation(c *gin.Context) {
 	}
 
 	var updates map[string]any
-	if !bindOperationJSON(c, &updates) {
+	if !bindJSONUseNumber(c, &updates) {
 		return
 	}
 	if len(updates) == 0 {
@@ -376,16 +375,6 @@ func (h *operationHandlers) UpdateOperation(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, newOperationResponse(*updated))
-}
-
-func bindOperationJSON(c *gin.Context, dst any) bool {
-	decoder := json.NewDecoder(c.Request.Body)
-	decoder.UseNumber()
-	if err := decoder.Decode(dst); err != nil {
-		writeError(c, http.StatusBadRequest, apperrors.CodeInvalidJSON, "Request body is not valid JSON")
-		return false
-	}
-	return true
 }
 
 // DeleteOperation обрабатывает DELETE /operations/{id}.

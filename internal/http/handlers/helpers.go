@@ -5,6 +5,8 @@ import (
 	"Brewery/internal/apperrors"
 	"Brewery/internal/entities"
 	"Brewery/pkg/logger"
+	"bytes"
+	"encoding/json"
 	"errors"
 	"math"
 	"net/http"
@@ -209,6 +211,16 @@ func bindJSON(c *gin.Context, dst any) bool {
 	return true
 }
 
+func bindJSONUseNumber(c *gin.Context, dst any) bool {
+	decoder := json.NewDecoder(c.Request.Body)
+	decoder.UseNumber()
+	if err := decoder.Decode(dst); err != nil {
+		writeError(c, http.StatusBadRequest, apperrors.CodeInvalidJSON, "Request body is not valid JSON")
+		return false
+	}
+	return true
+}
+
 // bindUpdates декодирует тело PATCH-запроса в map и проверяет, что оно не пустое.
 func bindUpdates(c *gin.Context) (map[string]any, bool) {
 	updates := make(map[string]any)
@@ -221,6 +233,32 @@ func bindUpdates(c *gin.Context) (map[string]any, bool) {
 		return nil, false
 	}
 
+	return updates, true
+}
+
+// bindUpdatesPreservingNumbers сохраняет точные числа только в указанном поле PATCH.
+func bindUpdatesPreservingNumbers(c *gin.Context, numberField string) (map[string]any, bool) {
+	var fields map[string]json.RawMessage
+	if !bindJSON(c, &fields) {
+		return nil, false
+	}
+	if len(fields) == 0 {
+		writeError(c, http.StatusBadRequest, apperrors.CodeBadRequest, "Empty update payload")
+		return nil, false
+	}
+	updates := make(map[string]any, len(fields))
+	for field, raw := range fields {
+		var value any
+		decoder := json.NewDecoder(bytes.NewReader(raw))
+		if field == numberField {
+			decoder.UseNumber()
+		}
+		if err := decoder.Decode(&value); err != nil {
+			writeError(c, http.StatusBadRequest, apperrors.CodeInvalidJSON, "Request body is not valid JSON")
+			return nil, false
+		}
+		updates[field] = value
+	}
 	return updates, true
 }
 

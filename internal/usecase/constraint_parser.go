@@ -180,6 +180,9 @@ func (p *constraintParser) prefix() (constraintExpr, error) {
 		}
 		return constraintExpr{typ: "number", node: json.Number(token)}, nil
 	case unicode.IsLetter(first) || first == '_':
+		if token == "params" && p.take("[") {
+			return p.quotedParameter()
+		}
 		if p.take("(") {
 			args, err := p.arguments(")")
 			if err != nil {
@@ -191,6 +194,25 @@ func (p *constraintParser) prefix() (constraintExpr, error) {
 	default:
 		return constraintExpr{}, fmt.Errorf("unexpected token %q", token)
 	}
+}
+
+func (p *constraintParser) quotedParameter() (constraintExpr, error) {
+	if p.resolver.arguments != nil {
+		return constraintExpr{}, errors.New("params[...] is only allowed in template rules")
+	}
+	token := p.token
+	if token == "" || (token[0] != '"' && token[0] != '\'') {
+		return constraintExpr{}, errors.New("expected a quoted parameter field name")
+	}
+	name, err := constraintString(token)
+	if err != nil {
+		return constraintExpr{}, err
+	}
+	p.next()
+	if !p.take("]") {
+		return constraintExpr{}, errors.New("expected closing bracket after parameter field name")
+	}
+	return p.resolver.reference(name)
 }
 
 func (p *constraintParser) arguments(end string) ([]constraintExpr, error) {

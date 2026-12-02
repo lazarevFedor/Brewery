@@ -276,7 +276,7 @@ func (h *orderHandlers) AddOrderItem(c *gin.Context) {
 	}
 
 	var req addOrderItemRequest
-	if !bindJSON(c, &req) {
+	if !bindJSONUseNumber(c, &req) {
 		return
 	}
 	if req.ProductID <= 0 {
