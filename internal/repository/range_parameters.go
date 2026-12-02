@@ -167,7 +167,7 @@ func rangeParameterWriteError(err error) error {
 
 func scanRangeParameter(row pgx.Row) (*entities.RangeParameter, error) {
 	var param entities.RangeParameter
-	if err := row.Scan(&param.ID, &param.MinValue, &param.MaxValue, &param.FieldName, &param.Inheritable, &param.Unit); err != nil {
+	if err := row.Scan(&param.ID, &param.MinValue, &param.MaxValue, &param.FieldName, &param.Inheritable, &param.Unit, &param.PricePerUnit); err != nil {
 		return nil, fmt.Errorf("scan range parameter: %w", err)
 	}
 	return &param, nil

@@ -251,7 +251,7 @@ func (e *EnumValuesPostgres) GetEnumValuesByParameterID(ctx context.Context, par
 func scanEnumValue(row pgx.Row) (*entities.EnumValue, error) {
 	var valRow entities.ParameterValueRow
 
-	err := row.Scan(&valRow.ID, &valRow.EnumClassID, &valRow.FieldName, &valRow.Unit, &valRow.ValueRaw, &valRow.ValueType, &valRow.Position)
+	err := row.Scan(&valRow.ID, &valRow.EnumClassID, &valRow.FieldName, &valRow.Unit, &valRow.ValueRaw, &valRow.ValueType, &valRow.Position, &valRow.Price)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", "Scan", err)
 	}
