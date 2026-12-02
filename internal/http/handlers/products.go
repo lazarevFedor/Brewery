@@ -14,18 +14,14 @@ import (
 // ProductService определяет бизнес-логику работы с изделиями, которая нужна HTTP-слою.
 type ProductService interface {
 	CreateProduct(ctx context.Context, product entities.Product) (*entities.Product, error)
+	CreateProductWithConstraints(ctx context.Context, product entities.Product, rules map[string]entities.ConstraintInput) (*entities.Product, error)
 	GetProducts(ctx context.Context, limit, offset int32) ([]entities.Product, error)
 	GetProductByID(ctx context.Context, id int64) (*entities.Product, error)
 	UpdateProduct(ctx context.Context, id int64, updates map[string]any) (*entities.Product, error)
+	UpdateProductWithConstraints(ctx context.Context, id int64, updates map[string]any, rules map[string]*entities.ConstraintInput) (*entities.Product, error)
 	DeleteProduct(ctx context.Context, id int64) error
 	GetProductsByClass(ctx context.Context, classID int64, limit, offset int32) ([]entities.Product, error)
 	GetFilteredProducts(ctx context.Context, filters []entities.FilterParameter, classID *uint, limit, offset int32) ([]entities.Product, error)
-}
-
-// ProductConstraintWriter сохраняет изделие и изменения правил одной операцией.
-type ProductConstraintWriter interface {
-	CreateProductWithConstraints(ctx context.Context, product entities.Product, rules map[string]entities.ConstraintInput) (*entities.Product, error)
-	UpdateProductWithConstraints(ctx context.Context, id int64, updates map[string]any, rules map[string]*entities.ConstraintInput) (*entities.Product, error)
 }
 
 // ProductHandlers определяет HTTP-обработчики для изделий.
@@ -285,16 +281,11 @@ func (h *productHandlers) CreateProduct(c *gin.Context) {
 			handleError(c, log, "invalid product constraints", parseErr)
 			return
 		}
-		writer, available := h.uc.(ProductConstraintWriter)
-		if !available {
-			notImplemented(c)
-			return
-		}
 		input := make(map[string]entities.ConstraintInput, len(rules))
 		for code, rule := range rules {
 			input[code] = *rule
 		}
-		created, err = writer.CreateProductWithConstraints(ctx, req.toEntity(), input)
+		created, err = h.uc.CreateProductWithConstraints(ctx, req.toEntity(), input)
 	}
 	if err != nil {
 		handleError(c, log, "failed to create product", err)
@@ -375,13 +366,8 @@ func (h *productHandlers) UpdateProduct(c *gin.Context) {
 			handleError(c, log, "invalid product constraints", parseErr)
 			return
 		}
-		writer, available := h.uc.(ProductConstraintWriter)
-		if !available {
-			notImplemented(c)
-			return
-		}
 		delete(updates, "constraints")
-		updated, err = writer.UpdateProductWithConstraints(c.Request.Context(), id, updates, rules)
+		updated, err = h.uc.UpdateProductWithConstraints(c.Request.Context(), id, updates, rules)
 	} else {
 		updated, err = h.uc.UpdateProduct(c.Request.Context(), id, updates)
 	}

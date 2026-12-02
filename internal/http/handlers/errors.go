@@ -10,9 +10,6 @@ import (
 	"go.uber.org/zap"
 )
 
-// codeNotImplemented - код ошибки для запросов, которые описаны в swagger, но еще не реализованы.
-const codeNotImplemented = "NOT_IMPLEMENTED"
-
 // handleError логирует ошибку сервиса и отправляет ответ. Ошибки apperrors.AppError
 // отдаются со своим статусом и кодом, остальные - как 500.
 func handleError(c *gin.Context, log *logger.Logger, msg string, err error) {
@@ -33,7 +30,8 @@ func handleError(c *gin.Context, log *logger.Logger, msg string, err error) {
 
 // notImplemented отвечает 501 для запросов, под которые еще нет реализации сервиса.
 func notImplemented(c *gin.Context) {
-	writeError(c, http.StatusNotImplemented, codeNotImplemented, "Not implemented yet")
+	err := apperrors.NotImplemented()
+	c.AbortWithStatusJSON(err.HTTPStatus, err.APIErr)
 }
 
 // badRequest логирует некорректный запрос и отвечает 400.

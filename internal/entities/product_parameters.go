@@ -27,4 +27,9 @@ type ProductUpdate struct {
 	ExpectedClassID    int64
 	ExpectedBaseID     int64
 	ExpectedParameters map[string]any
+
+	// ConfigurableParameters изменяет только переданные поля. Nil у отдельного поля удаляет настройку.
+	ConfigurableParameters map[string]*ConfigurableParameterSpec
+	// ExpectedKind защищает изменения, влияющие на конфигурацию, от конкурентной смены типа изделия.
+	ExpectedKind *ProductKind
 }

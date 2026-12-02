@@ -1,8 +1,17 @@
 package usecase
 
 import (
+	"Brewery/internal/apperrors"
 	"Brewery/internal/entities"
 	"context"
+	"errors"
+	"fmt"
+	"math"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // OrderRepository хранит заказы и их позиции.
@@ -31,4 +40,165 @@ type OrderRepository interface {
 
 	// DeleteOrderItem удаляет позицию, принадлежащую указанному заказу.
 	DeleteOrderItem(ctx context.Context, orderID, itemID int64) error
+}
+
+// OrderService управляет заказами и проверяет конфигурацию их позиций.
+type OrderService struct {
+	repo     OrderRepository
+	products ProductRepository
+}
+
+// NewOrderService создаёт сервис заказов.
+func NewOrderService(repo OrderRepository, products ProductRepository) *OrderService {
+	return &OrderService{repo: repo, products: products}
+}
+
+// CreateOrder создаёт заказ для существующего покупателя.
+func (s *OrderService) CreateOrder(ctx context.Context, input entities.OrderCreateInput) (*entities.Order, error) {
+	if input.CustomerID <= 0 {
+		return nil, apperrors.BadRequest("customer_id must be positive", nil)
+	}
+	if !utf8.ValidString(input.Comment) || strings.ContainsRune(input.Comment, 0) {
+		return nil, apperrors.BadRequest("comment must be valid UTF-8 text without NUL characters", nil)
+	}
+	input.Comment = strings.TrimSpace(input.Comment)
+	if s.repo == nil {
+		return nil, apperrors.NotImplemented()
+	}
+
+	order, err := s.repo.InsertOrder(ctx, input)
+	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == "23503" && pgErr.ConstraintName == "orders_customer_id_fkey" {
+		return nil, apperrors.NotFound("customer not found", err)
+	}
+	if err != nil {
+		return nil, orderResourceError(err, "customer not found")
+	}
+	if order == nil {
+		return nil, errors.New("repository did not return the created order")
+	}
+	return order, nil
+}
+
+// GetOrders возвращает страницу заказов с необязательными фильтрами.
+func (s *OrderService) GetOrders(ctx context.Context, limit, offset int32, customerID *int64, status *entities.OrderStatus) ([]entities.Order, error) {
+	if limit < 1 || limit > 100 || offset < 0 {
+		return nil, apperrors.BadRequest("invalid pagination", nil)
+	}
+	if customerID != nil && *customerID <= 0 {
+		return nil, apperrors.BadRequest("customer_id must be positive", nil)
+	}
+	if status != nil && !status.Valid() {
+		return nil, apperrors.BadRequest("invalid order status", nil)
+	}
+	if s.repo == nil {
+		return nil, apperrors.NotImplemented()
+	}
+	return s.repo.GetOrders(ctx, limit, offset, customerID, status)
+}
+
+// GetOrderByID возвращает заказ с позициями и итоговой стоимостью.
+func (s *OrderService) GetOrderByID(ctx context.Context, id int64) (*entities.Order, error) {
+	if id <= 0 {
+		return nil, apperrors.BadRequest("order id must be positive", nil)
+	}
+	if s.repo == nil {
+		return nil, apperrors.NotImplemented()
+	}
+	order, err := s.repo.GetOrderByID(ctx, id)
+	if err != nil {
+		return nil, orderResourceError(err, "order not found")
+	}
+	if order == nil {
+		return nil, apperrors.NotFound("order not found", nil)
+	}
+	return order, nil
+}
+
+// DeleteOrder удаляет заказ.
+func (s *OrderService) DeleteOrder(ctx context.Context, id int64) error {
+	if id <= 0 {
+		return apperrors.BadRequest("order id must be positive", nil)
+	}
+	if s.repo == nil {
+		return apperrors.NotImplemented()
+	}
+	return orderResourceError(s.repo.DeleteOrder(ctx, id), "order not found")
+}
+
+// AddOrderItem проверяет параметры изделия и передаёт запись позиции репозиторию.
+func (s *OrderService) AddOrderItem(ctx context.Context, orderID, productID int64, quantity float64, parameters map[string]any) (*entities.OrderItem, error) {
+	if orderID <= 0 || productID <= 0 {
+		return nil, apperrors.BadRequest("order id and product_id must be positive", nil)
+	}
+	if !(quantity > 0 && quantity <= 9_999_999.999) || math.Round(quantity*1000)/1000 != quantity {
+		return nil, apperrors.BadRequest("quantity must be positive and fit NUMERIC(10, 3)", nil)
+	}
+	if s.repo == nil {
+		return nil, apperrors.NotImplemented()
+	}
+
+	product, err := s.products.GetProductByID(ctx, productID)
+	if err != nil {
+		return nil, orderResourceError(err, "product not found")
+	}
+	if product == nil {
+		return nil, apperrors.NotFound("product not found", nil)
+	}
+	if !product.IsFinalProduct {
+		return nil, apperrors.Validation("only final products can be added to orders", nil)
+	}
+
+	var values []entities.ParameterValue
+	switch product.Kind {
+	case "", entities.ProductKindSimple:
+		if len(parameters) > 0 {
+			return nil, apperrors.Validation("simple products do not accept parameters", nil)
+		}
+	case entities.ProductKindTemplate:
+		config, configErr := s.products.GetProductConfig(ctx, productID)
+		if configErr != nil {
+			return nil, orderResourceError(configErr, "product template not found")
+		}
+		if config == nil {
+			return nil, apperrors.NotFound("product template not found", nil)
+		}
+		values, err = resolveOrderParameters(config, parameters)
+		if err != nil {
+			return nil, fmt.Errorf("invalid template configuration: %w", err)
+		}
+	case entities.ProductKindVariant:
+		return nil, apperrors.Validation("order requires a simple product or a template", nil)
+	default:
+		return nil, fmt.Errorf("product %d has invalid kind %q", productID, product.Kind)
+	}
+
+	item, violation, err := s.repo.AddOrderItem(ctx, orderID, productID, quantity, values)
+	if err != nil {
+		return nil, orderResourceError(err, "order or product not found")
+	}
+	if violation != nil {
+		return nil, apperrors.ConstraintViolation(violation.RuleCode, violation.Message)
+	}
+	if item == nil {
+		return nil, errors.New("repository did not return the created order item")
+	}
+	return item, nil
+}
+
+// DeleteOrderItem удаляет позицию указанного заказа.
+func (s *OrderService) DeleteOrderItem(ctx context.Context, orderID, itemID int64) error {
+	if orderID <= 0 || itemID <= 0 {
+		return apperrors.BadRequest("order id and item id must be positive", nil)
+	}
+	if s.repo == nil {
+		return apperrors.NotImplemented()
+	}
+	return orderResourceError(s.repo.DeleteOrderItem(ctx, orderID, itemID), "order item not found")
+}
+
+func orderResourceError(err error, message string) error {
+	if _, typed := errors.AsType[*apperrors.AppError](err); !typed && errors.Is(err, pgx.ErrNoRows) {
+		return apperrors.NotFound(message, err)
+	}
+	return err
 }

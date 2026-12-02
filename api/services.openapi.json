@@ -2928,6 +2928,9 @@
           },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
           }
         }
       },
@@ -2963,6 +2966,9 @@
           },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
           }
         }
       }
@@ -2998,6 +3004,9 @@
           },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
           }
         }
       },
@@ -3041,6 +3050,9 @@
           },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
           }
         }
       },
@@ -3070,6 +3082,9 @@
           },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
           }
         }
       }
@@ -3127,6 +3142,9 @@
           },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
           }
         }
       },
@@ -3166,6 +3184,9 @@
           },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
           }
         }
       }
@@ -3201,6 +3222,9 @@
           },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
           }
         }
       },
@@ -3227,6 +3251,9 @@
           },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
           }
         }
       }
@@ -3365,6 +3392,9 @@
           },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
           }
         }
       }
@@ -5776,7 +5806,7 @@
         }
       },
       "501_not_implemented": {
-        "description": "Обработчик зарегистрирован, сервис для этой операции ещё не подключён.",
+        "description": "Для операции ещё не подключена необходимая реализация.",
         "content": {
           "application/json": {
             "schema": {

@@ -1,5 +1,5 @@
 {
-  "description": "Обработчик зарегистрирован, сервис для этой операции ещё не подключён.",
+  "description": "Для операции ещё не подключена необходимая реализация.",
   "content": {
     "application/json": {
       "schema": { "$ref": "#/components/schemas/ErrorResponse" },

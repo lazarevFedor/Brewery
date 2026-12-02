@@ -45,10 +45,6 @@ func (h *configurationHandlers) GetTemplateConstraints(c *gin.Context) {
 		badRequest(c, log, apperrors.CodeInvalidID, err)
 		return
 	}
-	if h.uc == nil {
-		notImplemented(c)
-		return
-	}
 	rules, err := h.uc.GetTemplateConstraints(c.Request.Context(), id)
 	if err != nil {
 		handleError(c, log, "failed to get template constraints", err)
@@ -132,10 +128,6 @@ func (h *configurationHandlers) PutConfigFunction(c *gin.Context) {
 	input, err := req.toInput()
 	if err != nil {
 		handleError(c, log, "invalid config function input", err)
-		return
-	}
-	if h.uc == nil {
-		notImplemented(c)
 		return
 	}
 	created, err := h.uc.PutConfigFunction(c.Request.Context(), code, input)

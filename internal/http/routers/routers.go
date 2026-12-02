@@ -137,24 +137,15 @@ func registerOperationRouters(api, admin *gin.RouterGroup, h handlers.Handlers) 
 }
 
 func registerProductConfigRouters(api *gin.RouterGroup, h handlers.Handlers) {
-	if h.ProductConfigHandler == nil {
-		return
-	}
 	api.GET("/products/:id/config", h.ProductConfigHandler.GetProductConfig)
 }
 
 func registerConfigurationRouters(admin *gin.RouterGroup, h handlers.Handlers) {
-	if h.ConfigurationHandler == nil {
-		return
-	}
 	admin.GET("/products/:id/config/constraints", h.ConfigurationHandler.GetTemplateConstraints)
 	admin.PUT("/config/functions/:code", h.ConfigurationHandler.PutConfigFunction)
 }
 
 func registerCustomerRouters(api *gin.RouterGroup, h handlers.Handlers) {
-	if h.CustomerHandler == nil {
-		return
-	}
 	api.GET("/customers", h.CustomerHandler.ListCustomers)
 	api.POST("/customers", h.CustomerHandler.CreateCustomer)
 	api.GET("/customers/:id", h.CustomerHandler.GetCustomer)
@@ -163,10 +154,6 @@ func registerCustomerRouters(api *gin.RouterGroup, h handlers.Handlers) {
 }
 
 func registerOrderRouters(api *gin.RouterGroup, h handlers.Handlers) {
-	if h.OrderHandler == nil {
-		api.POST("/orders/:id/items", handlers.NewOrderHandlers(nil).AddOrderItem)
-		return
-	}
 	api.POST("/orders", h.OrderHandler.CreateOrder)
 	api.GET("/orders", h.OrderHandler.ListOrders)
 	api.GET("/orders/:id", h.OrderHandler.GetOrder)

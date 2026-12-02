@@ -114,10 +114,6 @@ func (h *productConfigHandlers) GetProductConfig(c *gin.Context) {
 		return
 	}
 
-	if h.uc == nil {
-		notImplemented(c)
-		return
-	}
 	cfg, err := h.uc.GetProductConfig(c.Request.Context(), templateID)
 	if err != nil {
 		handleError(c, log, "failed to get product config", err)

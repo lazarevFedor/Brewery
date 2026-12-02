@@ -55,6 +55,11 @@ func BadRequest(message string, err error) *AppError {
 	return newAppError(CodeBadRequest, message, http.StatusBadRequest, err)
 }
 
+// NotImplemented возвращает ответ для операции с ещё не подключённой зависимостью.
+func NotImplemented() *AppError {
+	return newAppError(CodeNotImplemented, "Not implemented yet", http.StatusNotImplemented, nil)
+}
+
 func (e *AppError) Error() string {
 	if e.Err != nil {
 		return e.Err.Error()

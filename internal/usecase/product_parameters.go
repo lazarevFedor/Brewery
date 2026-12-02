@@ -47,31 +47,17 @@ func resolveClassParameters(ctx context.Context, classRepo ClassParametersReposi
 		if counts[field] > 1 {
 			return nil, nil, apperrors.BadRequest(fmt.Sprintf("parameter field %q is ambiguous in class %d", field, classID), nil)
 		}
-		if raw, ok := value.(json.Number); ok {
-			if integer, intErr := raw.Int64(); intErr == nil {
-				value = integer
-			} else {
-				number, floatErr := raw.Float64()
-				if floatErr != nil {
-					return nil, nil, apperrors.BadRequest(fmt.Sprintf("parameter %q is out of range", field), floatErr)
-				}
-				value = number
-			}
+		value, numberErr := normalizeParameterNumber(field, value)
+		if numberErr != nil {
+			return nil, nil, numberErr
 		}
 		if parameter, ok := rangeByField[field]; ok {
-			number, ok := toFloat64Value(value)
-			if !ok || math.IsNaN(number) || math.IsInf(number, 0) {
-				return nil, nil, apperrors.BadRequest(fmt.Sprintf("parameter %q must be a finite number", field), nil)
+			resolvedValue, rangeErr := resolveRangeParameter(parameter, value)
+			if rangeErr != nil {
+				return nil, nil, rangeErr
 			}
-			if number < float64(parameter.MinValue) || number > float64(parameter.MaxValue) {
-				return nil, nil, apperrors.BadRequest(fmt.Sprintf("parameter %q must be between %d and %d", field, parameter.MinValue, parameter.MaxValue), nil)
-			}
-			if math.Abs(number) > 99999.999 || math.Abs(number*1000-math.Round(number*1000)) > 1e-6 {
-				return nil, nil, apperrors.BadRequest(fmt.Sprintf("parameter %q must fit NUMERIC(8, 3)", field), nil)
-			}
-			id := parameter.ID
-			resolved = append(resolved, entities.ParameterValue{FieldName: field, RangeParameterID: &id, NumericValue: &number})
-			canonical[field] = number
+			resolved = append(resolved, resolvedValue)
+			canonical[field] = *resolvedValue.NumericValue
 			continue
 		}
 		parameter := enumByField[field]
@@ -103,6 +89,36 @@ func resolveClassParameters(ctx context.Context, classRepo ClassParametersReposi
 		canonical[field] = matched.Value
 	}
 	return resolved, canonical, nil
+}
+
+func normalizeParameterNumber(field string, value any) (any, error) {
+	raw, ok := value.(json.Number)
+	if !ok {
+		return value, nil
+	}
+	if integer, err := raw.Int64(); err == nil {
+		return integer, nil
+	}
+	number, err := raw.Float64()
+	if err != nil {
+		return nil, apperrors.BadRequest(fmt.Sprintf("parameter %q is out of range", field), err)
+	}
+	return number, nil
+}
+
+func resolveRangeParameter(parameter entities.RangeParameter, value any) (entities.ParameterValue, error) {
+	field := parameter.FieldName
+	number, ok := toFloat64Value(value)
+	if !ok || math.IsNaN(number) || math.IsInf(number, 0) {
+		return entities.ParameterValue{}, apperrors.BadRequest(fmt.Sprintf("parameter %q must be a finite number", field), nil)
+	}
+	if number < float64(parameter.MinValue) || number > float64(parameter.MaxValue) {
+		return entities.ParameterValue{}, apperrors.BadRequest(fmt.Sprintf("parameter %q must be between %d and %d", field, parameter.MinValue, parameter.MaxValue), nil)
+	}
+	if math.Abs(number) > 99999.999 || math.Abs(number*1000-math.Round(number*1000)) > 1e-6 {
+		return entities.ParameterValue{}, apperrors.BadRequest(fmt.Sprintf("parameter %q must fit NUMERIC(8, 3)", field), nil)
+	}
+	return entities.ParameterValue{FieldName: field, RangeParameterID: &parameter.ID, NumericValue: &number}, nil
 }
 
 func prepareParameterPatch(currentClassID, classID int64, current, patch map[string]any) (entities.ParameterChanges, map[string]any) {

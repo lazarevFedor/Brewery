@@ -29,6 +29,9 @@
       },
       "500": {
         "$ref": "#/components/responses/500_internal_server_error"
+      },
+      "501": {
+        "$ref": "#/components/responses/501_not_implemented"
       }
     }
   },
@@ -55,6 +58,9 @@
       },
       "500": {
         "$ref": "#/components/responses/500_internal_server_error"
+      },
+      "501": {
+        "$ref": "#/components/responses/501_not_implemented"
       }
     }
   }

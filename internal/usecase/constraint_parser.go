@@ -11,33 +11,46 @@ import (
 	"unicode/utf8"
 )
 
+const constraintIdentifierPattern = `[\pL_][\pL\pN_]*`
+
+var constraintIdentifier = regexp.MustCompile(`^` + constraintIdentifierPattern + `$`)
+
 // Сначала распознаём целую лексему, чтобы ключевые слова внутри имён и строк оставались текстом.
-var constraintToken = regexp.MustCompile(`^(?:[\pL_][\pL\pN_]*|(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?|'(?:[^'\\\r\n]|\\.)*'|"(?:[^"\\\r\n]|\\.)*"|==|!=|<=|>=|.)`)
+var constraintToken = regexp.MustCompile(`^(?:` + constraintIdentifierPattern + `|(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?|'(?:[^'\\\r\n]|\\.)*'|"(?:[^"\\\r\n]|\\.)*"|==|!=|<=|>=|.)`)
 
 type constraintParser struct {
-	catalog constraintResolver
-	rest    string
-	token   string
-	depth   int
+	resolver constraintResolver
+	rest     string
+	token    string
+	depth    int
 }
 
 func parseConstraint(source string, catalog ConstraintCatalog) (any, error) {
-	if !utf8.ValidString(source) || strings.ContainsRune(source, 0) {
-		return nil, errors.New("expression must contain valid UTF-8 text without NUL")
-	}
-	p := constraintParser{catalog: constraintResolver(catalog), rest: source}
-	p.next()
-	expr, err := p.expression(1)
+	expr, err := parseConstraintExpression(source, constraintResolver{ConstraintCatalog: catalog})
 	if err != nil {
 		return nil, err
-	}
-	if p.token != "" {
-		return nil, fmt.Errorf("unexpected token %q", p.token)
 	}
 	if expr.typ != "boolean" {
 		return nil, fmt.Errorf("expected boolean expression, got %s", expr.typ)
 	}
 	return expr.node, nil
+}
+
+func parseConstraintExpression(source string, resolver constraintResolver) (constraintExpr, error) {
+	if !utf8.ValidString(source) || strings.ContainsRune(source, 0) {
+		return constraintExpr{}, errors.New("expression must contain valid UTF-8 text without NUL")
+	}
+	resolver.enumResults = make(map[string]enumResult)
+	p := constraintParser{resolver: resolver, rest: source}
+	p.next()
+	expr, err := p.expression(1)
+	if err != nil {
+		return constraintExpr{}, err
+	}
+	if p.token != "" {
+		return constraintExpr{}, fmt.Errorf("unexpected token %q", p.token)
+	}
+	return expr, nil
 }
 
 func (p *constraintParser) next() {
@@ -91,13 +104,13 @@ func (p *constraintParser) expression(minPrecedence int) (constraintExpr, error)
 			if listErr != nil {
 				return constraintExpr{}, listErr
 			}
-			left, err = p.catalog.membership(left, items)
+			left, err = p.resolver.membership(left, items)
 		} else {
 			right, rightErr := p.expression(op.precedence + 1)
 			if rightErr != nil {
 				return constraintExpr{}, rightErr
 			}
-			left, err = p.catalog.binary(op.name, left, right)
+			left, err = p.resolver.binary(op.name, left, right)
 		}
 		if err != nil {
 			return constraintExpr{}, err
@@ -172,9 +185,9 @@ func (p *constraintParser) prefix() (constraintExpr, error) {
 			if err != nil {
 				return constraintExpr{}, err
 			}
-			return p.catalog.call(token, args)
+			return p.resolver.call(token, args)
 		}
-		return p.catalog.parameter(token)
+		return p.resolver.reference(token)
 	default:
 		return constraintExpr{}, fmt.Errorf("unexpected token %q", token)
 	}
@@ -206,12 +219,22 @@ func constraintString(token string) (string, error) {
 	}
 	var value strings.Builder
 	for text := token[1 : len(token)-1]; text != ""; {
-		char, _, rest, err := strconv.UnquoteChar(text, token[0])
+		char, multibyte, rest, err := strconv.UnquoteChar(text, token[0])
 		if err != nil || char == 0 {
 			return "", errors.New("invalid escape or NUL in string")
 		}
-		value.WriteRune(char)
+		if multibyte {
+			value.WriteRune(char)
+		} else {
+			if char < 0 || char > 255 {
+				return "", errors.New("invalid byte in string")
+			}
+			value.WriteByte(byte(char))
+		}
 		text = rest
+	}
+	if !utf8.ValidString(value.String()) {
+		return "", errors.New("string must contain valid UTF-8 text")
 	}
 	return value.String(), nil
 }

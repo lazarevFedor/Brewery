@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math/big"
 
+	"Brewery/internal/apperrors"
 	"Brewery/internal/entities"
 )
 
@@ -18,9 +19,22 @@ type constraintExpr struct {
 
 type constraintRef map[string]int64
 
-type constraintResolver entities.ConstraintCatalog
+type constraintResolver struct {
+	ConstraintCatalog
+	arguments      map[string]entities.FunctionArgument
+	loadEnumValues func(int64) ([]entities.EnumValue, error)
+	checkCall      func(string) error
+	enumResults    map[string]enumResult
+}
 
-func (c constraintResolver) parameter(name string) (constraintExpr, error) {
+func (c constraintResolver) reference(name string) (constraintExpr, error) {
+	if c.arguments != nil {
+		arg, ok := c.arguments[name]
+		if !ok {
+			return constraintExpr{}, fmt.Errorf("unknown function argument %q", name)
+		}
+		return constraintExpr{typ: arg.Type, node: map[string]string{"arg": name}, enumID: argumentEnumID(arg)}, nil
+	}
 	rangeID, isRange := c.RangeParameters[name]
 	enumID, isEnum := c.EnumParameters[name]
 	switch {
@@ -89,6 +103,9 @@ func (c constraintResolver) matchOperands(args []constraintExpr) error {
 	}
 	for i, arg := range args {
 		if arg.typ == expected.typ {
+			if arg.typ == "enum" && arg.enumID != 0 && expected.enumID != 0 && arg.enumID != expected.enumID {
+				return fmt.Errorf("cannot compare enum parameters %d and %d", expected.enumID, arg.enumID)
+			}
 			continue
 		}
 		if expected.typ != "enum" {
@@ -113,18 +130,30 @@ func (c constraintResolver) enumLiteral(enumID int64, literal constraintExpr) (c
 	case string:
 		text = value
 	case json.Number:
-		number, _ = new(big.Rat).SetString(value.String())
+		var ok bool
+		number, ok = new(big.Rat).SetString(value.String())
+		if !ok {
+			return constraintExpr{}, errors.New("invalid numeric enum literal")
+		}
 	default:
 		return constraintExpr{}, fmt.Errorf("expected an enum value or literal, got %s", literal.typ)
 	}
+	values, available := c.EnumValues[enumID]
+	if !available && c.loadEnumValues != nil {
+		loaded, err := c.loadEnumValues(enumID)
+		if err != nil {
+			return constraintExpr{}, err
+		}
+		values = loaded
+	}
 	var matchedID int64
-	for _, value := range c.EnumValues[enumID] {
+	for _, value := range values {
 		if int64(value.EnumClassID) != enumID {
 			continue
 		}
 		row, err := value.ToRow()
 		if err != nil {
-			return constraintExpr{}, err
+			return constraintExpr{}, apperrors.Internal(fmt.Errorf("decode stored value %d of enum %d: %w", value.ID, enumID, err))
 		}
 		matches := number == nil && row.ValueType == entities.EnumValueTypeString && row.ValueRaw == text
 		if number != nil && row.ValueType != entities.EnumValueTypeString {
@@ -144,9 +173,38 @@ func (c constraintResolver) enumLiteral(enumID int64, literal constraintExpr) (c
 	return constraintExpr{typ: "enum", node: constraintRef{"enum_value": matchedID}, enumID: enumID}, nil
 }
 
+func constraintKeyword(name string) bool {
+	switch name {
+	case "true", "false", "and", "or", "not", "in":
+		return true
+	default:
+		return false
+	}
+}
+
+func constraintBuiltin(name string) bool {
+	switch name {
+	case "if", "is_set", "not":
+		return true
+	}
+	for _, op := range constraintOperators {
+		if op.name == name {
+			return true
+		}
+	}
+	return false
+}
+
+func argumentEnumID(arg entities.FunctionArgument) int64 {
+	if arg.Type == "enum" && arg.EnumParameterID != nil {
+		return *arg.EnumParameterID
+	}
+	return 0
+}
+
 func (c constraintResolver) call(name string, args []constraintExpr) (constraintExpr, error) {
 	if name == "is_set" {
-		if len(args) != 1 {
+		if len(args) != 1 || c.arguments != nil {
 			return constraintExpr{}, errors.New("is_set expects one template parameter")
 		}
 		if _, ok := args[0].node.(constraintRef); !ok {
@@ -155,13 +213,13 @@ func (c constraintResolver) call(name string, args []constraintExpr) (constraint
 		return constraintCall(name, "boolean", args), nil
 	}
 	// Имена инструкций дерева зарезервированы и не могут обозначать библиотечную функцию.
-	for _, op := range constraintOperators {
-		if op.name == name {
-			return constraintExpr{}, fmt.Errorf("%q is a reserved operator", name)
-		}
+	if constraintBuiltin(name) {
+		return constraintExpr{}, fmt.Errorf("%q is a reserved operator", name)
 	}
-	if name == "if" {
-		return constraintExpr{}, errors.New("if is reserved for the when condition")
+	if c.checkCall != nil {
+		if err := c.checkCall(name); err != nil {
+			return constraintExpr{}, err
+		}
 	}
 	fn, ok := c.Functions[name]
 	if !ok {
@@ -172,8 +230,7 @@ func (c constraintResolver) call(name string, args []constraintExpr) (constraint
 	}
 	for i, formal := range fn.Arguments {
 		arg := args[i]
-		if formal.Type == "enum" && formal.EnumParameterID != nil {
-			enumID := *formal.EnumParameterID
+		if enumID := argumentEnumID(formal); enumID != 0 {
 			if arg.typ != "enum" {
 				resolved, err := c.enumLiteral(enumID, arg)
 				if err != nil {
@@ -181,7 +238,7 @@ func (c constraintResolver) call(name string, args []constraintExpr) (constraint
 				}
 				arg = resolved
 			}
-			if arg.enumID != 0 && arg.enumID != enumID {
+			if arg.enumID != enumID {
 				return constraintExpr{}, fmt.Errorf("%s argument %s expects enum parameter %d", name, formal.Name, enumID)
 			}
 		}
@@ -190,12 +247,18 @@ func (c constraintResolver) call(name string, args []constraintExpr) (constraint
 		}
 		args[i] = arg
 	}
-	switch fn.ResultType {
-	case "number", "string", "boolean", "enum":
-		return constraintCall(name, fn.ResultType, args), nil
-	default:
+	if !validConstraintValueType(fn.ResultType) {
 		return constraintExpr{}, fmt.Errorf("%s has unknown result type %q", name, fn.ResultType)
 	}
+	result := constraintCall(name, fn.ResultType, args)
+	if result.typ == "enum" {
+		enumID, err := c.enumCallResult(name, args)
+		if err != nil {
+			return constraintExpr{}, err
+		}
+		result.enumID = enumID
+	}
+	return result, nil
 }
 
 func constraintCall(name, resultType string, args []constraintExpr) constraintExpr {
