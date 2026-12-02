@@ -8,7 +8,7 @@
     "product_id": {
       "type": "integer",
       "minimum": 1,
-      "description": "Идентификатор финального изделия (is_final_product = true, kind = simple или variant)",
+      "description": "Идентификатор финального изделия (is_final_product = true): готового простого (kind = simple) либо шаблона (kind = template) для создания варианта на лету",
       "example": 42
     },
     "quantity": {
@@ -18,6 +18,21 @@
       "minimum": 0,
       "description": "Количество единиц изделия (numeric(10,3), > 0)",
       "example": 5.5
+    },
+    "parameters": {
+      "type": "object",
+      "description": "Значения конфигурируемых параметров шаблона (используется при заказе изделия с kind = template; все параметры с required=true обязательны). Для kind = simple должно быть пустым или отсутствовать.",
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "number"
+          }
+        ]
+      },
+      "default": {}
     }
   }
 }

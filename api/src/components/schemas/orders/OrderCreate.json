@@ -10,13 +10,6 @@
       "description": "Идентификатор покупателя (customers.id)",
       "example": 1
     },
-    "due_date": {
-      "type": "string",
-      "format": "date",
-      "nullable": true,
-      "description": "Желаемая дата готовности заказа (YYYY-MM-DD)",
-      "example": "2026-12-10"
-    },
     "comment": {
       "type": "string",
       "description": "Комментарий к заказу",

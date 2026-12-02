@@ -725,6 +725,59 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ProductCreate"
+              },
+              "examples": {
+                "simple": {
+                  "summary": "Обычное неизменяемое изделие (kind=simple)",
+                  "value": {
+                    "name": "Балтика 0",
+                    "kind": "simple",
+                    "class": {
+                      "name": "Светлое"
+                    },
+                    "base_id": null,
+                    "template_id": null,
+                    "price": 100.5,
+                    "amount": 100,
+                    "units": "L",
+                    "is_purchased": false,
+                    "is_final_product": true,
+                    "parameters": {
+                      "volume": 12.5,
+                      "city": "Москва"
+                    },
+                    "configurable_parameters": {}
+                  }
+                },
+                "template": {
+                  "summary": "Типовой шаблон с конфигурируемыми параметрами (kind=template)",
+                  "value": {
+                    "name": "Светлый эль с сухим охмелением",
+                    "kind": "template",
+                    "class_id": 7,
+                    "base_id": null,
+                    "template_id": null,
+                    "price": 150.0,
+                    "amount": 500,
+                    "units": "L",
+                    "is_purchased": false,
+                    "is_final_product": true,
+                    "parameters": {
+                      "batch_volume_l": 500
+                    },
+                    "configurable_parameters": {
+                      "hop_profile": {
+                        "required": true
+                      },
+                      "dry_hops_g": {
+                        "required": true
+                      },
+                      "second_hop_addition_g": {
+                        "required": false
+                      }
+                    }
+                  }
+                }
               }
             }
           }
@@ -892,55 +945,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProductConfig"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/400_bad_request"
-          },
-          "404": {
-            "$ref": "#/components/responses/404_not_found"
-          },
-          "422": {
-            "$ref": "#/components/responses/422_validation_error"
-          },
-          "500": {
-            "$ref": "#/components/responses/500_internal_server_error"
-          }
-        }
-      }
-    },
-    "/products/{id}/variants": {
-      "post": {
-        "tags": [
-          "Products"
-        ],
-        "summary": "Create product variant from template",
-        "description": "Создаёт в базе новое изделие с kind=variant, копирующее шаблон и дополняющее его заданными пользователем значениями незаполненных параметров.",
-        "operationId": "createProductVariant",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/Id"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ProductVariantCreate"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Созданный вариант исполнения изделия",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Product"
                 }
               }
             }
@@ -3029,48 +3033,12 @@
       }
     },
     "/orders/{id}/items": {
-      "get": {
-        "tags": [
-          "Orders"
-        ],
-        "summary": "List order items",
-        "operationId": "listOrderItems",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/Id"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Позиции заказа",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/OrderItem"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/400_bad_request"
-          },
-          "404": {
-            "$ref": "#/components/responses/404_not_found"
-          },
-          "500": {
-            "$ref": "#/components/responses/500_internal_server_error"
-          }
-        }
-      },
       "post": {
         "tags": [
           "Orders"
         ],
         "summary": "Add product to order",
-        "description": "Добавляет финальное изделие (is_final_product=true, kind=simple или variant) в заказ в указанном количестве. unit_price вычисляется сервером.",
+        "description": "Добавляет финальное изделие (is_final_product=true) в заказ. Если указано изделие с kind=simple, оно добавляется напрямую. Если указан шаблон (kind=template), сервер валидирует переданные parameters против configurable_parameters шаблона, создаёт вариант исполнения (kind=variant), рассчитывает unit_price и добавляет созданный вариант в заказ в одной транзакции.",
         "operationId": "addOrderItem",
         "parameters": [
           {
@@ -3083,6 +3051,26 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/OrderItemCreate"
+              },
+              "examples": {
+                "simple_product": {
+                  "summary": "Добавление обычного изделия (kind=simple)",
+                  "value": {
+                    "product_id": 1,
+                    "quantity": 10
+                  }
+                },
+                "template_product": {
+                  "summary": "Добавление шаблона с конфигурацией (создаёт variant на лету)",
+                  "value": {
+                    "product_id": 7,
+                    "quantity": 5.5,
+                    "parameters": {
+                      "hop_profile": "Citra + Mosaic",
+                      "dry_hops_g": 250
+                    }
+                  }
+                }
               }
             }
           }
@@ -3680,6 +3668,7 @@
               "id": 1,
               "name": "Балтика 0",
               "kind": "simple",
+              "template_id": null,
               "class": {
                 "id": 3,
                 "name": "Светлое",
@@ -3719,7 +3708,7 @@
                   "template"
                 ],
                 "default": "simple",
-                "description": "Тип создаваемого изделия (по умолчанию simple). Варианты (variant) создаются только через POST /products/{id}/variants."
+                "description": "Тип создаваемого изделия (по умолчанию simple). Варианты (variant) создаются автоматически при добавлении шаблона в заказ через POST /orders/{id}/items."
               },
               "class": {
                 "$ref": "#/components/schemas/ClassBase"
@@ -3779,24 +3768,23 @@
               }
             },
             "example": {
-              "kind": "template",
-              "name": "Светлый эль с сухим охмелением",
-              "class_id": 7,
+              "name": "Балтика 0",
+              "kind": "simple",
+              "class": {
+                "name": "Светлое"
+              },
+              "base_id": null,
+              "template_id": null,
+              "price": 100.5,
+              "amount": 100,
+              "units": "L",
+              "is_purchased": false,
               "is_final_product": true,
               "parameters": {
-                "batch_volume_l": 500
+                "volume": 12.5,
+                "city": "Москва"
               },
-              "configurable_parameters": {
-                "hop_profile": {
-                  "required": true
-                },
-                "dry_hops_g": {
-                  "required": true
-                },
-                "second_hop_addition_g": {
-                  "required": false
-                }
-              }
+              "configurable_parameters": {}
             },
             "anyOf": [
               {
@@ -3998,33 +3986,6 @@
           }
         }
       },
-      "ProductVariantCreate": {
-        "type": "object",
-        "description": "Значения конфигурируемых параметров шаблона для создания варианта исполнения. Все параметры с required=true обязательны к заполнению, параметры с required=false опциональны.",
-        "properties": {
-          "parameters": {
-            "type": "object",
-            "description": "Values keyed by field_name for template's configurable_parameters. Required configurable parameters must be provided; optional ones may be omitted. Range values must fit min_val..max_val; enum values must belong to allowed parameter values.",
-            "additionalProperties": {
-              "oneOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "number"
-                }
-              ]
-            },
-            "default": {}
-          }
-        },
-        "example": {
-          "parameters": {
-            "hop_profile": "Citra + Mosaic",
-            "dry_hops_g": 250
-          }
-        }
-      },
       "Order": {
         "type": "object",
         "required": [
@@ -4095,13 +4056,6 @@
             "description": "Идентификатор покупателя (customers.id)",
             "example": 1
           },
-          "due_date": {
-            "type": "string",
-            "format": "date",
-            "nullable": true,
-            "description": "Желаемая дата готовности заказа (YYYY-MM-DD)",
-            "example": "2026-12-10"
-          },
           "comment": {
             "type": "string",
             "description": "Комментарий к заказу",
@@ -4169,7 +4123,7 @@
           "product_id": {
             "type": "integer",
             "minimum": 1,
-            "description": "Идентификатор финального изделия (is_final_product = true, kind = simple или variant)",
+            "description": "Идентификатор финального изделия (is_final_product = true): готового простого (kind = simple) либо шаблона (kind = template) для создания варианта на лету",
             "example": 42
           },
           "quantity": {
@@ -4179,6 +4133,21 @@
             "minimum": 0,
             "description": "Количество единиц изделия (numeric(10,3), > 0)",
             "example": 5.5
+          },
+          "parameters": {
+            "type": "object",
+            "description": "Значения конфигурируемых параметров шаблона (используется при заказе изделия с kind = template; все параметры с required=true обязательны). Для kind = simple должно быть пустым или отсутствовать.",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "default": {}
           }
         }
       },

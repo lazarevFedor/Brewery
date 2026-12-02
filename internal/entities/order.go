@@ -25,9 +25,8 @@ func (s OrderStatus) Valid() bool {
 
 // OrderCreateInput содержит входные данные для создания нового заказа.
 type OrderCreateInput struct {
-	CustomerID int64   `json:"customer_id"`
-	DueDate    *string `json:"due_date,omitempty"`
-	Comment    string  `json:"comment,omitempty"`
+	CustomerID int64  `json:"customer_id"`
+	Comment    string `json:"comment,omitempty"`
 }
 
 // OrderItem представляет позицию заказа с вложенным кратким описанием изделия.

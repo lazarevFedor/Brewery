@@ -223,7 +223,7 @@ func (h *productHandlers) CreateProduct(c *gin.Context) {
 
 	if req.Kind != "" {
 		if req.Kind == entities.ProductKindVariant {
-			writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "Variant products must be created via POST /products/{id}/variants")
+			writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "Variant products cannot be created directly; pass a template and parameters to POST /orders/{id}/items")
 			return
 		}
 		if req.Kind != entities.ProductKindSimple && req.Kind != entities.ProductKindTemplate {

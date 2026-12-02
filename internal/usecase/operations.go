@@ -239,6 +239,26 @@ func (s *OperationService) UpdateOperation(ctx context.Context, id int64, update
 	if err := s.validateOperationClasses(ctx, classID, professionID); err != nil {
 		return nil, err
 	}
+	if matUpdates, ok := normalized["materials"].(map[string]any); ok {
+		targetMaterialID := current.Materials.MaterialID
+		targetProductID := current.Materials.ProductID
+		if v, has := matUpdates["material_id"].(int64); has {
+			targetMaterialID = v
+		}
+		if v, has := matUpdates["product_id"].(int64); has {
+			targetProductID = v
+		}
+		if targetMaterialID == targetProductID {
+			return nil, apperrors.BadRequest("input and output products must be different", nil)
+		}
+		materials, matErr := s.loadOperationMaterials(ctx, targetProductID)
+		if matErr != nil {
+			return nil, matErr
+		}
+		if _, exists := materials[targetMaterialID]; !exists {
+			return nil, apperrors.BadRequest("material is not part of the output product", nil)
+		}
+	}
 
 	patch, _ := normalized["parameters"].(map[string]any)
 	delete(normalized, "parameters")

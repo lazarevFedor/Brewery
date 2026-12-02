@@ -101,9 +101,6 @@
     "/products/{id}/config": {
       "$ref": "./paths/products/product_config.json"
     },
-    "/products/{id}/variants": {
-      "$ref": "./paths/products/product_variants.json"
-    },
     "/products/search": {
       "$ref": "./paths/products/search.json"
     },
@@ -267,9 +264,6 @@
       },
       "ProductConfig": {
         "$ref": "./components/schemas/products/ProductConfig.json"
-      },
-      "ProductVariantCreate": {
-        "$ref": "./components/schemas/products/ProductVariantCreate.json"
       },
       "Order": {
         "$ref": "./components/schemas/orders/Order.json"
