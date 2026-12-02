@@ -7,6 +7,7 @@ import (
 	"Brewery/internal/repository"
 	"context"
 	"fmt"
+	"math"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -36,12 +37,13 @@ func NewEnumParametersRepository(pool *pgxpool.Pool) EnumParametersRepository {
 
 // EnumParametersService реализует бизнес-логику перечисляемых параметров.
 type EnumParametersService struct {
-	repo EnumParametersRepository
+	repo        EnumParametersRepository
+	constraints ConstraintsRepository
 }
 
 // NewEnumParametersService создает сервис перечисляемых параметров.
-func NewEnumParametersService(repo EnumParametersRepository) *EnumParametersService {
-	return &EnumParametersService{repo: repo}
+func NewEnumParametersService(repo EnumParametersRepository, constraints ConstraintsRepository) *EnumParametersService {
+	return &EnumParametersService{repo: repo, constraints: constraints}
 }
 
 // CreateEnumParameter создает новый перечисляемый параметр и возвращает его ID.
@@ -129,10 +131,13 @@ func (s *EnumParametersService) DeleteEnumParameter(ctx context.Context, id uint
 		return fmt.Errorf("request cancelled: %w", err)
 	}
 
-	if id == 0 {
+	if id == 0 || uint64(id) > math.MaxInt64 {
 		return apperrors.BadRequest("invalid enum parameter ID", nil)
 	}
 
+	if err := checkParameterDeletion(ctx, s.constraints, entities.EnumParameterType, int64(id)); err != nil {
+		return err
+	}
 	err := s.repo.DeleteEnumParameterByID(ctx, id)
 	if err != nil {
 		return fmt.Errorf("failed to delete enum parameter: %w", err)

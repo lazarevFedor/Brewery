@@ -37,12 +37,13 @@ func NewEnumValuesRepository(pool *pgxpool.Pool) EnumValuesRepository {
 
 // EnumValuesService реализует бизнес-логику значений перечисляемых параметров.
 type EnumValuesService struct {
-	repo EnumValuesRepository
+	repo        EnumValuesRepository
+	constraints ConstraintsRepository
 }
 
 // NewEnumValuesService создает сервис значений перечислений.
-func NewEnumValuesService(repo EnumValuesRepository) *EnumValuesService {
-	return &EnumValuesService{repo: repo}
+func NewEnumValuesService(repo EnumValuesRepository, constraints ConstraintsRepository) *EnumValuesService {
+	return &EnumValuesService{repo: repo, constraints: constraints}
 }
 
 // CreateEnumValue создает новое значение перечисления и возвращает его ID.
@@ -124,6 +125,12 @@ func (s *EnumValuesService) UpdateEnumValue(ctx context.Context, id uint, update
 				return apperrors.BadRequest("position must be a 32-bit integer", nil)
 			}
 			repositoryUpdates["position"] = int32(position)
+		case "price":
+			price, ok := toFloat64Value(value)
+			if !ok || !validParameterPrice(price) {
+				return apperrors.BadRequest("price must be between 0 and 9999999999.99", nil)
+			}
+			repositoryUpdates["price"] = price
 		default:
 			return apperrors.BadRequest(fmt.Sprintf("unknown enum value update field %q", field), nil)
 		}
@@ -144,10 +151,19 @@ func (s *EnumValuesService) DeleteEnumValue(ctx context.Context, id uint) error 
 		return fmt.Errorf("request cancelled: %w", err)
 	}
 
-	if id == 0 {
+	if id == 0 || uint64(id) > math.MaxInt64 {
 		return apperrors.BadRequest("invalid enum value ID", nil)
 	}
 
+	if s.constraints != nil {
+		referenced, checkErr := s.constraints.IsEnumValueReferenced(ctx, int64(id))
+		if checkErr != nil {
+			return fmt.Errorf("check configuration references to enum value: %w", checkErr)
+		}
+		if referenced {
+			return apperrors.Conflict("enum value is referenced by a configuration rule or function", nil)
+		}
+	}
 	err := s.repo.DeleteEnumValueByID(ctx, id)
 	if err != nil {
 		return fmt.Errorf("failed to delete enum value: %w", err)
