@@ -38,6 +38,9 @@ func (ps *ProductService) updateTemplate(ctx context.Context, id int64, updates 
 		return nil, err
 	}
 	kind, configChanged := productPatchConfiguration(current.Kind, updates)
+	if validationErr := validatePatchedTemplateFinality(kind, current.IsFinalProduct, updates); validationErr != nil {
+		return nil, validationErr
+	}
 	if rules != nil && kind != entities.ProductKindTemplate {
 		return nil, apperrors.BadRequest("constraints are only allowed for template products", nil)
 	}

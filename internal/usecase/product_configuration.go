@@ -41,6 +41,24 @@ func productPatchConfiguration(current entities.ProductKind, updates map[string]
 	return kind, kind != current || updates["class_id"] != nil || updates["parameters"] != nil || updates["configurable_parameters"] != nil
 }
 
+func validateTemplateFinality(kind entities.ProductKind, isFinal bool) error {
+	if kind == entities.ProductKindTemplate && !isFinal {
+		return apperrors.BadRequest("template products require is_final_product=true", nil)
+	}
+	return nil
+}
+
+func validatePatchedTemplateFinality(kind entities.ProductKind, isFinal bool, updates map[string]any) error {
+	if value, present := updates["is_final_product"]; present {
+		var ok bool
+		isFinal, ok = value.(bool)
+		if !ok {
+			return apperrors.BadRequest("is_final_product must be a boolean", nil)
+		}
+	}
+	return validateTemplateFinality(kind, isFinal)
+}
+
 func validateProductKindPatch(current *entities.Product, kind entities.ProductKind, updates map[string]any) error {
 	if kind == entities.ProductKindVariant && current.Kind != entities.ProductKindVariant {
 		return apperrors.BadRequest("variants can only be created when adding a template to an order", nil)

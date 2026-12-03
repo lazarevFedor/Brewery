@@ -27,6 +27,7 @@ type ProductRepository interface {
 	// Оба репозитория, переданные в write, используют эту транзакцию.
 	// Компиляция видит итоговую конфигурацию шаблона, включая изменения параметров в этой записи.
 	// Конкурентные изменения шаблона и зависимостей не должны оставлять несогласованные правила.
+	// При обновлении чтение должно удерживать вид и финальность изделия стабильными до записи.
 	// Ошибка write откатывает все изменения.
 	WithTemplateWriteTx(ctx context.Context, write func(ProductRepository, ConstraintsRepository) error) error
 
@@ -171,6 +172,9 @@ func (ps *ProductService) updateProduct(ctx context.Context, id int64, updates m
 		return nil, apperrors.Conflict("order variants cannot be updated", nil)
 	}
 	kind, configChanged := productPatchConfiguration(current.Kind, updates)
+	if validationErr := validatePatchedTemplateFinality(kind, current.IsFinalProduct, updates); validationErr != nil {
+		return nil, validationErr
+	}
 	if rules != nil && kind != entities.ProductKindTemplate {
 		return nil, apperrors.BadRequest("constraints are only allowed for template products", nil)
 	}
@@ -213,7 +217,7 @@ func (ps *ProductService) writeProductPatch(ctx context.Context, current *entiti
 	}
 	delete(changes.Fields, "parameters")
 	delete(changes.Fields, "configurable_parameters")
-	if configChanged {
+	if _, updatesFinality := updates["is_final_product"]; configChanged || updatesFinality {
 		expectedKind := current.Kind
 		if expectedKind == "" {
 			expectedKind = entities.ProductKindSimple
@@ -588,6 +592,9 @@ func (ps *ProductService) ValidateProductWithParameters(ctx context.Context, pro
 func (ps *ProductService) ValidateProductCreation(ctx context.Context, p entities.Product) (entities.Product, error) {
 	if p.Name == "" {
 		return p, apperrors.BadRequest("product name is required", nil)
+	}
+	if err := validateTemplateFinality(p.Kind, p.IsFinalProduct); err != nil {
+		return p, err
 	}
 	if !validProductAmount(p.Amount) {
 		return p, apperrors.BadRequest("invalid amount", nil)

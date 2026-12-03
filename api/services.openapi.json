@@ -4005,7 +4005,7 @@
               "is_final_product": {
                 "type": "boolean",
                 "default": false,
-                "description": "Флаг, указывающий, является ли создаваемый продукт конечным готовым изделием",
+                "description": "Флаг конечного готового изделия. Для kind=template обязательно передать true.",
                 "example": true
               },
               "parameters": {
@@ -4090,6 +4090,31 @@
                 }
               }
             ]
+          },
+          {
+            "anyOf": [
+              {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "simple"
+                    ]
+                  }
+                }
+              },
+              {
+                "required": [
+                  "is_final_product"
+                ],
+                "properties": {
+                  "is_final_product": {
+                    "enum": [
+                      true
+                    ]
+                  }
+                }
+              }
+            ]
           }
         ]
       },
@@ -4123,7 +4148,7 @@
               },
               "is_final_product": {
                 "type": "boolean",
-                "description": "Флаг, указывающий, является ли продукт конечным готовым изделием",
+                "description": "Флаг конечного готового изделия. При итоговом kind=template значение должно быть true. При смене вида на template для нефинального изделия передайте true в том же запросе.",
                 "example": true
               },
               "parameters": {
