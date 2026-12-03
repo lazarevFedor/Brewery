@@ -29,6 +29,20 @@ JOIN enum_parameters ep ON ep.id = pp.enum_parameter_id
 JOIN parameter_values pv ON pv.id = pp.enum_value_id AND pv.enum_parameter_id = pp.enum_parameter_id
 WHERE pp.product_id = ANY(sqlc.arg(product_ids)::bigint[]);
 
+-- name: GetProductParameterCost :one
+SELECT COALESCE(SUM(cost), 0)::double precision AS parameter_cost
+FROM (
+    SELECT pp.numeric_value * rp.unit_price AS cost
+    FROM products_parameters pp
+    JOIN range_parameters rp ON rp.id = pp.range_parameter
+    WHERE pp.product_id = sqlc.arg(product_id)
+    UNION ALL
+    SELECT pv.price AS cost
+    FROM products_parameters pp
+    JOIN parameter_values pv ON pv.id = pp.enum_value_id AND pv.enum_parameter_id = pp.enum_parameter_id
+    WHERE pp.product_id = sqlc.arg(product_id)
+) AS parameter_costs;
+
 -- name: LockProductForUpdate :one
 SELECT class_id, base_id FROM products WHERE id = $1 FOR UPDATE;
 

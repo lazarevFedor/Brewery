@@ -61,6 +61,9 @@ func (s *RangeParametersService) CreateRangeParameter(ctx context.Context, param
 	if param.MinValue < 0 {
 		return nil, apperrors.BadRequest("min_val must be greater or equal to zero", nil)
 	}
+	if !validParameterPrice(param.PricePerUnit) {
+		return nil, apperrors.BadRequest("price_per_unit must be between 0 and 9999999999.99", nil)
+	}
 
 	created, err := s.repo.InsertRangeParameter(ctx, param)
 	if err != nil {
@@ -119,7 +122,7 @@ func (s *RangeParametersService) UpdateRangeParameter(ctx context.Context, id in
 			if !ok || !validParameterPrice(price) {
 				return nil, apperrors.BadRequest("price_per_unit must be between 0 and 9999999999.99", nil)
 			}
-			repositoryUpdates["unit_price"] = math.Round(price*100) / 100
+			repositoryUpdates["unit_price"] = price
 			continue
 		default:
 			return nil, apperrors.BadRequest(fmt.Sprintf("unknown parameter: %s", field), nil)
@@ -131,10 +134,6 @@ func (s *RangeParametersService) UpdateRangeParameter(ctx context.Context, id in
 	if err != nil {
 		return nil, fmt.Errorf("failed to update range parameter: %w", err)
 	}
-	if price, ok := repositoryUpdates["unit_price"].(float64); ok && updated != nil {
-		updated.PricePerUnit = price
-	}
-
 	return updated, nil
 }
 

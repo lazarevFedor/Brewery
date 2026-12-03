@@ -10,7 +10,7 @@ import (
 const (
 	rangeParametersTable = "range_parameters"
 
-	rangeParameterFields = "id, min_val, max_val, field_name, inheritable, unit"
+	rangeParameterFields = "id, min_val, max_val, field_name, inheritable, unit, unit_price"
 )
 
 // InsertRangeParameter возвращает запрос для вставки
@@ -22,12 +22,13 @@ func InsertRangeParameter(param *entities.RangeParameter) sq.InsertBuilder {
 		"field_name":  param.FieldName,
 		"inheritable": param.Inheritable,
 		"unit":        param.Unit,
+		"unit_price":  param.PricePerUnit,
 	}
 
 	return psql.
 		Insert(rangeParametersTable).
 		SetMap(data).
-		Suffix("RETURNING id")
+		Suffix("RETURNING id, unit_price")
 }
 
 // UpdateRangeParameter возвращает запрос для обновления

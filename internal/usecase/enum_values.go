@@ -64,6 +64,9 @@ func (s *EnumValuesService) CreateEnumValue(ctx context.Context, value entities.
 	if !value.ValueType.Valid() {
 		return 0, apperrors.BadRequest("enum_type must be string, int, or float", nil)
 	}
+	if !validParameterPrice(value.Price) {
+		return 0, apperrors.BadRequest("price must be between 0 and 9999999999.99", nil)
+	}
 
 	id, err := s.repo.InsertEnumValue(ctx, value)
 	if err != nil {

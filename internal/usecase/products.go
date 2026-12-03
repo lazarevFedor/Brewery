@@ -18,6 +18,7 @@ type ProductRepository interface {
 	InsertProduct(ctx context.Context, product entities.Product, values []entities.ParameterValue) (*entities.Product, error)
 	GetProducts(ctx context.Context, limit, offset int32) ([]entities.Product, error)
 	GetProductByID(ctx context.Context, id int64) (*entities.Product, error)
+	GetProductParameterCost(ctx context.Context, id int64) (float64, error)
 	UpdateProduct(ctx context.Context, id int64, updates entities.ProductUpdate) (*entities.Product, error)
 	DeleteProduct(ctx context.Context, id int64) error
 	GetProductsByClass(ctx context.Context, classID int64, limit, offset int32) ([]entities.Product, error)

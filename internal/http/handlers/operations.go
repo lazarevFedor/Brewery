@@ -96,9 +96,10 @@ type operationResponse struct {
 
 // costBreakdownResponse - разбивка себестоимости в техкарте.
 type costBreakdownResponse struct {
-	MaterialsCost float64 `json:"materials_cost"`
-	LaborCost     float64 `json:"labor_cost"`
-	TotalCost     float64 `json:"total_cost"`
+	MaterialsCost  float64 `json:"materials_cost"`
+	LaborCost      float64 `json:"labor_cost"`
+	ParametersCost float64 `json:"parameters_cost"`
+	TotalCost      float64 `json:"total_cost"`
 }
 
 // productTechCardResponse - технологическая карта продукта.
@@ -211,9 +212,10 @@ func newProductTechCardResponse(tc entities.ProductTechCard) productTechCardResp
 		Product:   product,
 		TotalCost: tc.TotalCost,
 		CostBreakdown: costBreakdownResponse{
-			MaterialsCost: tc.CostBreakdown.MaterialsCost,
-			LaborCost:     tc.CostBreakdown.LaborCost,
-			TotalCost:     tc.CostBreakdown.TotalCost,
+			MaterialsCost:  tc.CostBreakdown.MaterialsCost,
+			LaborCost:      tc.CostBreakdown.LaborCost,
+			ParametersCost: tc.CostBreakdown.ParametersCost,
+			TotalCost:      tc.CostBreakdown.TotalCost,
 		},
 		Operations:    ops,
 		MaterialNorms: norms,
