@@ -1,4 +1,53 @@
 {
+  "patch": {
+    "tags": [
+      "Orders"
+    ],
+    "summary": "Update order item quantity",
+    "operationId": "updateOrderItem",
+    "parameters": [
+      {
+        "$ref": "#/components/parameters/Id"
+      },
+      {
+        "$ref": "#/components/parameters/itemId"
+      }
+    ],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/OrderItemUpdate"
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "Позиция с новым количеством",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/OrderItem"
+            }
+          }
+        }
+      },
+      "400": {
+        "$ref": "#/components/responses/400_bad_request"
+      },
+      "404": {
+        "$ref": "#/components/responses/404_not_found"
+      },
+      "500": {
+        "$ref": "#/components/responses/500_internal_server_error"
+      },
+      "501": {
+        "$ref": "#/components/responses/501_not_implemented"
+      }
+    }
+  },
   "delete": {
     "tags": [
       "Orders"

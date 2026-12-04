@@ -20,13 +20,10 @@ import (
 
 var psql = sq.StatementBuilder.PlaceholderFormat(sq.Dollar)
 
-// Номер заказа не хранится: он однозначно строится из года создания и идентификатора.
 var orderColumns = []string{
 	"o.id",
-	"'ORD-' || to_char(o.created_at, 'YYYY') || '-' || lpad(o.id::text, 4, '0')",
-	"o.status",
+	"o.number",
 	"o.created_at",
-	"to_char(o.due_date, 'YYYY-MM-DD')",
 	"COALESCE(o.comment, '')",
 	"c.id",
 	"c.name",
@@ -51,14 +48,21 @@ func NewRepository(pool *pgxpool.Pool) *Repository {
 	return &Repository{Pool: pool}
 }
 
-// InsertOrder создаёт заказ со статусом new и возвращает его с номером и заказчиком.
+// InsertOrder создаёт заказ и возвращает его с номером и заказчиком.
+// Номер вида ORD-<год>-<id> строится из идентификатора, который выдаёт PostgreSQL,
+// поэтому он берётся из последовательности до вставки строки.
 func (r *Repository) InsertOrder(ctx context.Context, input entities.OrderCreateInput) (*entities.Order, error) {
 	if r.Pool == nil {
 		return nil, errors.New("db pool is empty")
 	}
 	var id int64
-	err := r.Pool.QueryRow(ctx,
-		"INSERT INTO orders (customer_id, comment) VALUES ($1, NULLIF($2, '')) RETURNING id",
+	err := r.Pool.QueryRow(ctx, `
+		WITH next AS (SELECT nextval(pg_get_serial_sequence('orders', 'id')) AS id)
+		INSERT INTO orders (id, number, customer_id, comment)
+		OVERRIDING SYSTEM VALUE
+		SELECT next.id, 'ORD-' || to_char(CURRENT_DATE, 'YYYY') || '-' || lpad(next.id::text, 4, '0'), $1, NULLIF($2, '')
+		FROM next
+		RETURNING id`,
 		input.CustomerID, input.Comment).Scan(&id)
 	if err != nil {
 		return nil, err
@@ -67,16 +71,13 @@ func (r *Repository) InsertOrder(ctx context.Context, input entities.OrderCreate
 }
 
 // GetOrders возвращает страницу заказов с позициями и итоговой стоимостью.
-func (r *Repository) GetOrders(ctx context.Context, limit, offset int32, customerID *int64, status *entities.OrderStatus) ([]entities.Order, error) {
+func (r *Repository) GetOrders(ctx context.Context, limit, offset int32, customerID *int64) ([]entities.Order, error) {
 	if r.Pool == nil {
 		return nil, errors.New("db pool is empty")
 	}
 	builder := psql.Select(orderColumns...).From("orders o").Join("customers c ON c.id = o.customer_id")
 	if customerID != nil {
 		builder = builder.Where(sq.Eq{"o.customer_id": *customerID})
-	}
-	if status != nil {
-		builder = builder.Where(sq.Eq{"o.status": string(*status)})
 	}
 	query, args, err := builder.OrderBy("o.id").Limit(uint64(limit)).Offset(uint64(offset)).ToSql()
 	if err != nil {
@@ -111,6 +112,40 @@ func (r *Repository) GetOrderByID(ctx context.Context, id int64) (*entities.Orde
 		return nil, errors.New("db pool is empty")
 	}
 	return getOrder(ctx, r.Pool, id)
+}
+
+// UpdateOrder меняет номер, заказчика или комментарий заказа и возвращает заказ целиком.
+// Неизвестный заказ даёт pgx.ErrNoRows, занятый номер — ошибку уникальности 23505,
+// несуществующий заказчик — ошибку внешнего ключа 23503.
+func (r *Repository) UpdateOrder(ctx context.Context, id int64, updates map[string]any) (*entities.Order, error) {
+	if r.Pool == nil {
+		return nil, errors.New("db pool is empty")
+	}
+	set := make(map[string]any, len(updates))
+	for field, value := range updates {
+		switch field {
+		case "customer_id", "number":
+			set[field] = value
+		case "comment":
+			if text, ok := value.(string); ok && text == "" {
+				value = nil
+			}
+			set[field] = value
+		default:
+			return nil, apperrors.BadRequest(fmt.Sprintf("unknown order field %q", field), nil)
+		}
+	}
+	if len(set) == 0 {
+		return nil, apperrors.BadRequest("empty order update", nil)
+	}
+	query, args, err := psql.Update("orders").SetMap(set).Where(sq.Eq{"id": id}).Suffix("RETURNING id").ToSql()
+	if err != nil {
+		return nil, fmt.Errorf("build order update: %w", err)
+	}
+	if err = r.Pool.QueryRow(ctx, query, args...).Scan(&id); err != nil {
+		return nil, err
+	}
+	return r.GetOrderByID(ctx, id)
 }
 
 // DeleteOrder удаляет заказ, его позиции и варианты, созданные только для этого заказа.
@@ -212,6 +247,23 @@ func (r *Repository) AddOrderItem(ctx context.Context, orderID, productID int64,
 		return nil, nil, fmt.Errorf("commit order item: %w", err)
 	}
 	return item, nil, nil
+}
+
+// UpdateOrderItemQuantity меняет количество в позиции заказа и возвращает позицию.
+// Изделие, вариант и цена за единицу остаются прежними. Позиция чужого или
+// несуществующего заказа даёт pgx.ErrNoRows.
+func (r *Repository) UpdateOrderItemQuantity(ctx context.Context, orderID, itemID int64, quantity float64) (*entities.OrderItem, error) {
+	if r.Pool == nil {
+		return nil, errors.New("db pool is empty")
+	}
+	var id int64
+	err := r.Pool.QueryRow(ctx,
+		"UPDATE order_items SET quantity = $3 WHERE id = $1 AND order_id = $2 RETURNING id",
+		itemID, orderID, quantity).Scan(&id)
+	if err != nil {
+		return nil, orderItemWriteError(err)
+	}
+	return getItem(ctx, r.Pool, orderID, itemID)
 }
 
 // DeleteOrderItem удаляет позицию заказа и вариант, если он больше нигде не заказан.
@@ -470,12 +522,10 @@ func loadItems(ctx context.Context, db constraint.DB, orders []entities.Order) e
 
 func scanOrder(row pgx.Row) (*entities.Order, error) {
 	var order entities.Order
-	var status string
-	if err := row.Scan(&order.ID, &order.Number, &status, &order.CreatedAt, &order.DueDate, &order.Comment,
+	if err := row.Scan(&order.ID, &order.Number, &order.CreatedAt, &order.Comment,
 		&order.Customer.ID, &order.Customer.Name, &order.Customer.Contact); err != nil {
 		return nil, err
 	}
-	order.Status = entities.OrderStatus(status)
 	return &order, nil
 }
 

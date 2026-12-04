@@ -35,6 +35,55 @@
       }
     }
   },
+  "patch": {
+    "tags": [
+      "Orders"
+    ],
+    "summary": "Update order",
+    "operationId": "updateOrder",
+    "parameters": [
+      {
+        "$ref": "#/components/parameters/Id"
+      }
+    ],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/OrderUpdate"
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "Обновлённый заказ",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Order"
+            }
+          }
+        }
+      },
+      "400": {
+        "$ref": "#/components/responses/400_bad_request"
+      },
+      "404": {
+        "$ref": "#/components/responses/404_not_found"
+      },
+      "409": {
+        "$ref": "#/components/responses/409_conflict"
+      },
+      "500": {
+        "$ref": "#/components/responses/500_internal_server_error"
+      },
+      "501": {
+        "$ref": "#/components/responses/501_not_implemented"
+      }
+    }
+  },
   "delete": {
     "tags": [
       "Orders"

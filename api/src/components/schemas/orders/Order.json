@@ -4,7 +4,6 @@
     "id",
     "number",
     "customer",
-    "status",
     "created_at",
     "total_price",
     "items"
@@ -22,19 +21,10 @@
     "customer": {
       "$ref": "#/components/schemas/Customer"
     },
-    "status": {
-      "$ref": "#/components/schemas/OrderStatus"
-    },
     "created_at": {
       "type": "string",
       "format": "date-time",
       "example": "2026-12-01T01:20:00Z"
-    },
-    "due_date": {
-      "type": "string",
-      "format": "date",
-      "nullable": true,
-      "example": "2026-12-10"
     },
     "comment": {
       "type": "string",

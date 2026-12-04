@@ -296,14 +296,17 @@
       "OrderCreate": {
         "$ref": "./components/schemas/orders/OrderCreate.json"
       },
-      "OrderStatus": {
-        "$ref": "./components/schemas/orders/OrderStatus.json"
+      "OrderUpdate": {
+        "$ref": "./components/schemas/orders/OrderUpdate.json"
       },
       "OrderItem": {
         "$ref": "./components/schemas/orders/OrderItem.json"
       },
       "OrderItemCreate": {
         "$ref": "./components/schemas/orders/OrderItemCreate.json"
+      },
+      "OrderItemUpdate": {
+        "$ref": "./components/schemas/orders/OrderItemUpdate.json"
       },
       "CustomerBase": {
         "$ref": "./components/schemas/customers/CustomerBase.json"

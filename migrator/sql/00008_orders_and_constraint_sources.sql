@@ -1,14 +1,13 @@
 -- +goose Up
 
--- Статус и срок исполнения заказа (OrderStatus в API)
+-- Номер заказа хранится и может быть изменён (PATCH /orders/{id}), поэтому он уникален.
+-- Новые заказы получают номер ORD-<год>-<id>; существующие заполняются так же.
+ALTER TABLE orders ADD COLUMN number TEXT;
+UPDATE orders SET number = 'ORD-' || to_char(created_at, 'YYYY') || '-' || lpad(id::text, 4, '0');
 ALTER TABLE orders
-    ADD COLUMN status TEXT NOT NULL DEFAULT 'new',
-    ADD COLUMN due_date DATE,
-    ADD CONSTRAINT chk_order_status
-        CHECK (status IN ('new', 'confirmed', 'in_progress', 'completed', 'cancelled'));
-
-CREATE INDEX IF NOT EXISTS idx_orders_status
-ON orders USING btree (status);
+    ALTER COLUMN number SET NOT NULL,
+    ADD CONSTRAINT uq_orders_number UNIQUE (number),
+    ADD CONSTRAINT chk_order_number_not_blank CHECK (btrim(number) <> '');
 
 -- Позиция заказа получает собственный идентификатор (item_id в API),
 -- одно изделие по-прежнему встречается в заказе один раз
@@ -46,8 +45,7 @@ ALTER TABLE order_items
     DROP COLUMN IF EXISTS id;
 ALTER TABLE order_items ADD PRIMARY KEY (order_id, product_id);
 
-DROP INDEX IF EXISTS idx_orders_status;
 ALTER TABLE orders
-    DROP CONSTRAINT IF EXISTS chk_order_status,
-    DROP COLUMN IF EXISTS due_date,
-    DROP COLUMN IF EXISTS status;
+    DROP CONSTRAINT IF EXISTS chk_order_number_not_blank,
+    DROP CONSTRAINT IF EXISTS uq_orders_number,
+    DROP COLUMN IF EXISTS number;

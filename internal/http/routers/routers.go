@@ -157,7 +157,9 @@ func registerOrderRouters(api *gin.RouterGroup, h handlers.Handlers) {
 	api.POST("/orders", h.OrderHandler.CreateOrder)
 	api.GET("/orders", h.OrderHandler.ListOrders)
 	api.GET("/orders/:id", h.OrderHandler.GetOrder)
+	api.PATCH("/orders/:id", h.OrderHandler.UpdateOrder)
 	api.DELETE("/orders/:id", h.OrderHandler.DeleteOrder)
 	api.POST("/orders/:id/items", h.OrderHandler.AddOrderItem)
+	api.PATCH("/orders/:id/items/:item_id", h.OrderHandler.UpdateOrderItem)
 	api.DELETE("/orders/:id/items/:item_id", h.OrderHandler.DeleteOrderItem)
 }

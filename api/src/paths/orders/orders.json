@@ -21,15 +21,6 @@
           "minimum": 1
         },
         "description": "Фильтр по идентификатору покупателя"
-      },
-      {
-        "name": "status",
-        "in": "query",
-        "required": false,
-        "schema": {
-          "$ref": "#/components/schemas/OrderStatus"
-        },
-        "description": "Фильтр по статусу заказа"
       }
     ],
     "responses": {
@@ -62,7 +53,7 @@
       "Orders"
     ],
     "summary": "Create a new order",
-    "description": "Создаёт новый заказ для указанного покупателя. Номер (number) и статус (new) назначаются сервером.",
+    "description": "Создаёт новый заказ для указанного покупателя. Номер (number) назначается сервером.",
     "operationId": "createOrder",
     "requestBody": {
       "required": true,
