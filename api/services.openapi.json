@@ -3112,15 +3112,6 @@
               "minimum": 1
             },
             "description": "Фильтр по идентификатору покупателя"
-          },
-          {
-            "name": "status",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "$ref": "#/components/schemas/OrderStatus"
-            },
-            "description": "Фильтр по статусу заказа"
           }
         ],
         "responses": {
@@ -3153,7 +3144,7 @@
           "Orders"
         ],
         "summary": "Create a new order",
-        "description": "Создаёт новый заказ для указанного покупателя. Номер (number) и статус (new) назначаются сервером.",
+        "description": "Создаёт новый заказ для указанного покупателя. Номер (number) назначается сервером.",
         "operationId": "createOrder",
         "requestBody": {
           "required": true,
@@ -3219,6 +3210,55 @@
           },
           "404": {
             "$ref": "#/components/responses/404_not_found"
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Update order",
+        "operationId": "updateOrder",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Обновлённый заказ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400_bad_request"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_not_found"
+          },
+          "409": {
+            "$ref": "#/components/responses/409_conflict"
           },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
@@ -4506,7 +4546,6 @@
           "id",
           "number",
           "customer",
-          "status",
           "created_at",
           "total_price",
           "items"
@@ -4524,19 +4563,10 @@
           "customer": {
             "$ref": "#/components/schemas/Customer"
           },
-          "status": {
-            "$ref": "#/components/schemas/OrderStatus"
-          },
           "created_at": {
             "type": "string",
             "format": "date-time",
             "example": "2026-12-01T01:20:00Z"
-          },
-          "due_date": {
-            "type": "string",
-            "format": "date",
-            "nullable": true,
-            "example": "2026-12-10"
           },
           "comment": {
             "type": "string",
@@ -4577,17 +4607,29 @@
           }
         }
       },
-      "OrderStatus": {
-        "type": "string",
-        "enum": [
-          "new",
-          "confirmed",
-          "in_progress",
-          "completed",
-          "cancelled"
-        ],
-        "description": "Статус заказа",
-        "example": "new"
+      "OrderUpdate": {
+        "type": "object",
+        "description": "Обновляет переданные поля заказа. Изменение id и created_at не допускается.",
+        "properties": {
+          "customer_id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Идентификатор покупателя (customers.id)",
+            "example": 2
+          },
+          "number": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Номер заказа",
+            "example": "ORD-2026-0002"
+          },
+          "comment": {
+            "type": "string",
+            "nullable": true,
+            "description": "Комментарий к заказу",
+            "example": "Позвонить за час до доставки"
+          }
+        }
       },
       "OrderItem": {
         "type": "object",

@@ -296,8 +296,8 @@
       "OrderCreate": {
         "$ref": "./components/schemas/orders/OrderCreate.json"
       },
-      "OrderStatus": {
-        "$ref": "./components/schemas/orders/OrderStatus.json"
+      "OrderUpdate": {
+        "$ref": "./components/schemas/orders/OrderUpdate.json"
       },
       "OrderItem": {
         "$ref": "./components/schemas/orders/OrderItem.json"

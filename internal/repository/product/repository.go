@@ -6,6 +6,7 @@ import (
 	"Brewery/internal/repository"
 	mpr "Brewery/internal/repository/mapper"
 	"Brewery/internal/repository/queries"
+	"Brewery/internal/usecase"
 	"context"
 	"errors"
 	"fmt"
@@ -396,4 +397,12 @@ func (repo *Repository) GetFilteredProducts(
 		return nil, err
 	}
 	return filteredProducts, nil
+}
+
+func (repo *Repository) GetProductConfig(ctx context.Context, templateID int64) (*entities.ProductConfig, error) {
+	return nil, nil
+}
+
+func (repo *Repository) WithTemplateWriteTx(ctx context.Context, write func(usecase.ProductRepository, usecase.ConstraintsRepository) error) error {
+	return nil
 }

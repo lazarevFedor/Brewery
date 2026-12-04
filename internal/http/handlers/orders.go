@@ -18,11 +18,14 @@ type OrderService interface {
 	// CreateOrder создает новый заказ для указанного покупателя.
 	CreateOrder(ctx context.Context, input entities.OrderCreateInput) (*entities.Order, error)
 
-	// GetOrders возвращает список заказов с учетом пагинации и необязательных фильтров.
-	GetOrders(ctx context.Context, limit, offset int32, customerID *int64, status *entities.OrderStatus) ([]entities.Order, error)
+	// GetOrders возвращает список заказов с учетом пагинации и необязательного фильтра по покупателю.
+	GetOrders(ctx context.Context, limit, offset int32, customerID *int64) ([]entities.Order, error)
 
 	// GetOrderByID возвращает заказ по ID вместе с покупателем, позициями и итоговой ценой.
 	GetOrderByID(ctx context.Context, id int64) (*entities.Order, error)
+
+	// UpdateOrder обновляет поля заказа.
+	UpdateOrder(ctx context.Context, id int64, updates map[string]any) (*entities.Order, error)
 
 	// DeleteOrder удаляет заказ по ID.
 	DeleteOrder(ctx context.Context, id int64) error
@@ -44,6 +47,9 @@ type OrderHandlers interface {
 
 	// GetOrder обрабатывает GET /orders/{id}.
 	GetOrder(c *gin.Context)
+
+	// UpdateOrder обрабатывает PATCH /orders/{id}.
+	UpdateOrder(c *gin.Context)
 
 	// DeleteOrder обрабатывает DELETE /orders/{id}.
 	DeleteOrder(c *gin.Context)
@@ -82,15 +88,13 @@ type orderItemResponse struct {
 }
 
 type orderResponse struct {
-	ID         int64                `json:"id"`
-	Number     string               `json:"number"`
-	Customer   customerResponse     `json:"customer"`
-	Status     entities.OrderStatus `json:"status"`
-	CreatedAt  time.Time            `json:"created_at"`
-	DueDate    *string              `json:"due_date,omitempty"`
-	Comment    string               `json:"comment,omitempty"`
-	TotalPrice float64              `json:"total_price"`
-	Items      []orderItemResponse  `json:"items"`
+	ID         int64               `json:"id"`
+	Number     string              `json:"number"`
+	Customer   customerResponse    `json:"customer"`
+	CreatedAt  time.Time           `json:"created_at"`
+	Comment    string              `json:"comment,omitempty"`
+	TotalPrice float64             `json:"total_price"`
+	Items      []orderItemResponse `json:"items"`
 }
 
 func newOrderItemResponse(item entities.OrderItem) orderItemResponse {
@@ -116,9 +120,7 @@ func newOrderResponse(order entities.Order) orderResponse {
 		ID:         order.ID,
 		Number:     order.Number,
 		Customer:   newCustomerResponse(order.Customer),
-		Status:     order.Status,
 		CreatedAt:  order.CreatedAt,
-		DueDate:    order.DueDate,
 		Comment:    order.Comment,
 		TotalPrice: order.TotalPrice,
 		Items:      newOrderItemsResponse(order.Items),
@@ -195,17 +197,7 @@ func (h *orderHandlers) ListOrders(c *gin.Context) {
 		customerIDPtr = &rawCustomerID
 	}
 
-	var statusPtr *entities.OrderStatus
-	if rawStatus := c.Query("status"); rawStatus != "" {
-		st := entities.OrderStatus(rawStatus)
-		if !st.Valid() {
-			writeError(c, http.StatusBadRequest, apperrors.CodeInvalidParameters, "invalid status")
-			return
-		}
-		statusPtr = &st
-	}
-
-	orders, err := h.uc.GetOrders(c.Request.Context(), limit, offset, customerIDPtr, statusPtr)
+	orders, err := h.uc.GetOrders(c.Request.Context(), limit, offset, customerIDPtr)
 	if err != nil {
 		handleError(c, log, "failed to list orders", err)
 		return
@@ -238,6 +230,43 @@ func (h *orderHandlers) GetOrder(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, newOrderResponse(*order))
+}
+
+// UpdateOrder обрабатывает PATCH /orders/{id}.
+func (h *orderHandlers) UpdateOrder(c *gin.Context) {
+	log, ok := getLogger(c)
+	if !ok {
+		return
+	}
+
+	id, err := getIDParam(c, "id")
+	if err != nil {
+		badRequest(c, log, apperrors.CodeInvalidID, err)
+		return
+	}
+
+	updates, ok := bindUpdates(c)
+	if !ok {
+		return
+	}
+
+	if msg := validateOrderPatchUpdates(updates); msg != "" {
+		writeError(c, http.StatusBadRequest, apperrors.CodeValidation, msg)
+		return
+	}
+
+	updated, err := h.uc.UpdateOrder(c.Request.Context(), id, updates)
+	if err != nil {
+		handleError(c, log, "failed to update order", err)
+		return
+	}
+	if updated == nil {
+		writeError(c, http.StatusNotFound, apperrors.CodeNotFound, "Order not found")
+		return
+	}
+
+	log.Info(c.Request.Context(), "action=update resource=order status=success", zap.Int64("id", id))
+	c.JSON(http.StatusOK, newOrderResponse(*updated))
 }
 
 // DeleteOrder обрабатывает DELETE /orders/{id}.
@@ -338,4 +367,39 @@ func (h *orderHandlers) DeleteOrderItem(c *gin.Context) {
 		zap.Int64("item_id", itemID),
 	)
 	c.Status(http.StatusNoContent)
+}
+
+func validateOrderPatchUpdates(updates map[string]any) string {
+	if _, hasID := updates["id"]; hasID {
+		return "id cannot be updated"
+	}
+	if _, hasCreatedAt := updates["created_at"]; hasCreatedAt {
+		return "created_at cannot be updated"
+	}
+
+	if rawCustID, hasCustID := updates["customer_id"]; hasCustID {
+		num, isNum := rawCustID.(float64)
+		if !isNum || num != float64(int64(num)) || num <= 0 {
+			return "customer_id must be a positive integer"
+		}
+		updates["customer_id"] = int64(num)
+	}
+
+	if rawNum, hasNum := updates["number"]; hasNum {
+		numStr, isStr := rawNum.(string)
+		if !isStr || strings.TrimSpace(numStr) == "" {
+			return "number must be a non-empty string"
+		}
+		updates["number"] = strings.TrimSpace(numStr)
+	}
+
+	if rawComment, hasComment := updates["comment"]; hasComment && rawComment != nil {
+		comment, isStr := rawComment.(string)
+		if !isStr {
+			return "comment must be a string or null"
+		}
+		updates["comment"] = strings.TrimSpace(comment)
+	}
+
+	return ""
 }
