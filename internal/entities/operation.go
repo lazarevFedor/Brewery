@@ -9,9 +9,10 @@ type ProfessionShort struct {
 
 // CostBreakdown детализирует себестоимость производства в техкарте.
 type CostBreakdown struct {
-	MaterialsCost float64 `json:"materials_cost"`
-	LaborCost     float64 `json:"labor_cost"`
-	TotalCost     float64 `json:"total_cost"`
+	MaterialsCost  float64 `json:"materials_cost"`
+	LaborCost      float64 `json:"labor_cost"`
+	ParametersCost float64 `json:"parameters_cost"`
+	TotalCost      float64 `json:"total_cost"`
 }
 
 // Operation описывает технологическую операцию.

@@ -4,7 +4,6 @@ import (
 	"Brewery/internal/apperrors"
 	"Brewery/internal/entities"
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -97,9 +96,10 @@ type operationResponse struct {
 
 // costBreakdownResponse - разбивка себестоимости в техкарте.
 type costBreakdownResponse struct {
-	MaterialsCost float64 `json:"materials_cost"`
-	LaborCost     float64 `json:"labor_cost"`
-	TotalCost     float64 `json:"total_cost"`
+	MaterialsCost  float64 `json:"materials_cost"`
+	LaborCost      float64 `json:"labor_cost"`
+	ParametersCost float64 `json:"parameters_cost"`
+	TotalCost      float64 `json:"total_cost"`
 }
 
 // productTechCardResponse - технологическая карта продукта.
@@ -212,9 +212,10 @@ func newProductTechCardResponse(tc entities.ProductTechCard) productTechCardResp
 		Product:   product,
 		TotalCost: tc.TotalCost,
 		CostBreakdown: costBreakdownResponse{
-			MaterialsCost: tc.CostBreakdown.MaterialsCost,
-			LaborCost:     tc.CostBreakdown.LaborCost,
-			TotalCost:     tc.CostBreakdown.TotalCost,
+			MaterialsCost:  tc.CostBreakdown.MaterialsCost,
+			LaborCost:      tc.CostBreakdown.LaborCost,
+			ParametersCost: tc.CostBreakdown.ParametersCost,
+			TotalCost:      tc.CostBreakdown.TotalCost,
 		},
 		Operations:    ops,
 		MaterialNorms: norms,
@@ -280,7 +281,7 @@ func (h *operationHandlers) CreateOperation(c *gin.Context) {
 	}
 
 	var req operationCreateRequest
-	if !bindOperationJSON(c, &req) {
+	if !bindJSONUseNumber(c, &req) {
 		return
 	}
 
@@ -361,7 +362,7 @@ func (h *operationHandlers) UpdateOperation(c *gin.Context) {
 	}
 
 	var updates map[string]any
-	if !bindOperationJSON(c, &updates) {
+	if !bindJSONUseNumber(c, &updates) {
 		return
 	}
 	if len(updates) == 0 {
@@ -376,16 +377,6 @@ func (h *operationHandlers) UpdateOperation(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, newOperationResponse(*updated))
-}
-
-func bindOperationJSON(c *gin.Context, dst any) bool {
-	decoder := json.NewDecoder(c.Request.Body)
-	decoder.UseNumber()
-	if err := decoder.Decode(dst); err != nil {
-		writeError(c, http.StatusBadRequest, apperrors.CodeInvalidJSON, "Request body is not valid JSON")
-		return false
-	}
-	return true
 }
 
 // DeleteOperation обрабатывает DELETE /operations/{id}.

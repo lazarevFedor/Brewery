@@ -28,7 +28,7 @@ func InsertRangeParameter(param *entities.RangeParameter) sq.InsertBuilder {
 	return psql.
 		Insert(rangeParametersTable).
 		SetMap(data).
-		Suffix("RETURNING id")
+		Suffix("RETURNING id, price_per_unit::double precision")
 }
 
 // UpdateRangeParameter возвращает запрос для обновления

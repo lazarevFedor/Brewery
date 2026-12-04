@@ -37,6 +37,28 @@ func (q *Queries) DeleteProductParameterFields(ctx context.Context, arg DeletePr
 	return err
 }
 
+const getProductParameterCost = `-- name: GetProductParameterCost :one
+SELECT COALESCE(SUM(cost), 0)::double precision AS parameter_cost
+FROM (
+    SELECT pp.numeric_value * rp.price_per_unit AS cost
+    FROM products_parameters pp
+    JOIN range_parameters rp ON rp.id = pp.range_parameter
+    WHERE pp.product_id = $1
+    UNION ALL
+    SELECT pv.price AS cost
+    FROM products_parameters pp
+    JOIN parameter_values pv ON pv.id = pp.enum_value_id AND pv.enum_parameter_id = pp.enum_parameter_id
+    WHERE pp.product_id = $1
+) AS parameter_costs
+`
+
+func (q *Queries) GetProductParameterCost(ctx context.Context, productID int64) (float64, error) {
+	row := q.db.QueryRow(ctx, getProductParameterCost, productID)
+	var parameter_cost float64
+	err := row.Scan(&parameter_cost)
+	return parameter_cost, err
+}
+
 const getProductParameterValues = `-- name: GetProductParameterValues :many
 SELECT pp.product_id, rp.field_name, pp.numeric_value::text AS value_raw, 'float'::text AS value_type
 FROM products_parameters pp

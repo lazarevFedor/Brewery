@@ -60,6 +60,14 @@ func (repo *Repository) getProduct(ctx context.Context, db queries.DBTX, id int6
 	return &products[0], nil
 }
 
+// GetProductParameterCost возвращает стоимость сохранённых параметров на одну единицу изделия.
+func (repo *Repository) GetProductParameterCost(ctx context.Context, id int64) (float64, error) {
+	if repo.db == nil {
+		return 0, errors.New("db pool is empty")
+	}
+	return repo.query.GetProductParameterCost(ctx, id)
+}
+
 // loadParameters загружает значения, тип и конфигурируемые параметры всех изделий.
 func (repo *Repository) loadParameters(ctx context.Context, db queries.DBTX, products []entities.Product) error {
 	if len(products) == 0 {

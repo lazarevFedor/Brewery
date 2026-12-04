@@ -36,7 +36,7 @@ func (p *RangeParametersPostgres) InsertRangeParameter(ctx context.Context, para
 	if err != nil {
 		return nil, err
 	}
-	if err := p.Pool.QueryRow(ctx, sql, args...).Scan(&param.ID); err != nil {
+	if err := p.Pool.QueryRow(ctx, sql, args...).Scan(&param.ID, &param.PricePerUnit); err != nil {
 		return nil, rangeParameterWriteError(err)
 	}
 	return param, nil

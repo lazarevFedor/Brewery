@@ -334,6 +334,10 @@ func (s *OperationService) GetProductTechCard(ctx context.Context, productID int
 	if err != nil {
 		return nil, fmt.Errorf("get product for tech card: %w", err)
 	}
+	unitParameterCost, err := s.ProductRepo.GetProductParameterCost(ctx, productID)
+	if err != nil {
+		return nil, fmt.Errorf("get parameter cost for product %d: %w", productID, err)
+	}
 
 	materials := NewMaterialService(s.MaterialRepo, s.ProductRepo)
 	tree, err := materials.GetMaterialsByProduct(ctx, productID)
@@ -370,7 +374,8 @@ func (s *OperationService) GetProductTechCard(ctx context.Context, productID int
 		}
 		laborCost += rate * operation.LaborCost * requiredQuantities[operation.Materials.ProductID]
 	}
-	total := materialCost + laborCost
+	parametersCost := unitParameterCost * float64(quantity)
+	total := materialCost + laborCost + parametersCost
 	if math.IsNaN(total) || math.IsInf(total, 0) {
 		return nil, apperrors.Validation("calculated production cost is out of range", nil)
 	}
@@ -392,9 +397,10 @@ func (s *OperationService) GetProductTechCard(ctx context.Context, productID int
 		Product:   productShort,
 		TotalCost: total,
 		CostBreakdown: entities.CostBreakdown{
-			MaterialsCost: materialCost,
-			LaborCost:     laborCost,
-			TotalCost:     total,
+			MaterialsCost:  materialCost,
+			LaborCost:      laborCost,
+			ParametersCost: parametersCost,
+			TotalCost:      total,
 		},
 		Operations:    operations,
 		MaterialNorms: norms,

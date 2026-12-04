@@ -4,9 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math/big"
 
-	"Brewery/internal/apperrors"
 	"Brewery/internal/entities"
 )
 
@@ -124,16 +122,15 @@ func (c constraintResolver) enumLiteral(enumID int64, literal constraintExpr) (c
 	if enumID == 0 {
 		return constraintExpr{}, errors.New("an enum parameter is required to resolve a literal")
 	}
-	var text string
-	var number *big.Rat
+	var key enumMatchKey
 	switch value := literal.node.(type) {
 	case string:
-		text = value
+		key.text = value
 	case json.Number:
-		var ok bool
-		number, ok = new(big.Rat).SetString(value.String())
-		if !ok {
-			return constraintExpr{}, errors.New("invalid numeric enum literal")
+		var err error
+		key, err = enumValueKey(value.String(), entities.EnumValueTypeFloat)
+		if err != nil {
+			return constraintExpr{}, err
 		}
 	default:
 		return constraintExpr{}, fmt.Errorf("expected an enum value or literal, got %s", literal.typ)
@@ -146,31 +143,17 @@ func (c constraintResolver) enumLiteral(enumID int64, literal constraintExpr) (c
 		}
 		values = loaded
 	}
-	var matchedID int64
-	for _, value := range values {
-		if int64(value.EnumClassID) != enumID {
-			continue
-		}
-		row, err := value.ToRow()
-		if err != nil {
-			return constraintExpr{}, apperrors.Internal(fmt.Errorf("decode stored value %d of enum %d: %w", value.ID, enumID, err))
-		}
-		matches := number == nil && row.ValueType == entities.EnumValueTypeString && row.ValueRaw == text
-		if number != nil && row.ValueType != entities.EnumValueTypeString {
-			candidate, ok := new(big.Rat).SetString(row.ValueRaw)
-			matches = ok && candidate.Cmp(number) == 0
-		}
-		if matches {
-			if matchedID != 0 && matchedID != int64(row.ID) {
-				return constraintExpr{}, fmt.Errorf("ambiguous value %v for enum parameter %d", literal.node, enumID)
-			}
-			matchedID = int64(row.ID)
-		}
+	matched, err := findEnumValue(enumID, values, "", key)
+	if errors.Is(err, errAmbiguousEnumValue) {
+		return constraintExpr{}, fmt.Errorf("ambiguous value %v for enum parameter %d", literal.node, enumID)
 	}
-	if matchedID <= 0 {
+	if err != nil {
+		return constraintExpr{}, err
+	}
+	if matched == nil || matched.ID <= 0 {
 		return constraintExpr{}, fmt.Errorf("unknown value %v for enum parameter %d", literal.node, enumID)
 	}
-	return constraintExpr{typ: "enum", node: constraintRef{"enum_value": matchedID}, enumID: enumID}, nil
+	return constraintExpr{typ: "enum", node: constraintRef{"enum_value": int64(matched.ID)}, enumID: enumID}, nil
 }
 
 func constraintKeyword(name string) bool {
