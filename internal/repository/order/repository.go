@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"strconv"
+	"time"
 
 	"Brewery/internal/apperrors"
 	"Brewery/internal/entities"
@@ -28,6 +29,8 @@ var orderColumns = []string{
 	"c.id",
 	"c.name",
 	"COALESCE(c.contact, '')",
+	"o.ordered_at",
+	"o.total_price::double precision",
 }
 
 const itemQuery = `
@@ -143,9 +146,53 @@ func (r *Repository) UpdateOrder(ctx context.Context, id int64, updates map[stri
 		return nil, fmt.Errorf("build order update: %w", err)
 	}
 	if err = r.Pool.QueryRow(ctx, query, args...).Scan(&id); err != nil {
-		return nil, err
+		return nil, placedOrderError(err)
 	}
 	return r.GetOrderByID(ctx, id)
+}
+
+// PlaceOrder оформляет заказ: записывает время оформления и итоговую стоимость.
+// После этого заказ и его позиции изменить нельзя. Неизвестный заказ даёт pgx.ErrNoRows.
+func (r *Repository) PlaceOrder(ctx context.Context, id int64) (*entities.Order, error) {
+	if r.Pool == nil {
+		return nil, errors.New("db pool is empty")
+	}
+	tx, err := r.Pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	// Сначала блокировка заказа: она дожидается параллельных правок позиций,
+	// поэтому следующий запрос считает сумму уже по их итоговому состоянию.
+	var orderedAt *time.Time
+	if err = tx.QueryRow(ctx, "SELECT ordered_at FROM orders WHERE id = $1 FOR UPDATE", id).Scan(&orderedAt); err != nil {
+		return nil, err
+	}
+	if orderedAt != nil {
+		return nil, apperrors.Conflict("order is already placed", nil)
+	}
+	var items int
+	if err = tx.QueryRow(ctx, "SELECT count(*) FROM order_items WHERE order_id = $1", id).Scan(&items); err != nil {
+		return nil, fmt.Errorf("count order items: %w", err)
+	}
+	if items == 0 {
+		return nil, apperrors.Validation("an order without items cannot be placed", nil)
+	}
+	if _, err = tx.Exec(ctx, `
+		UPDATE orders SET ordered_at = CURRENT_TIMESTAMP,
+		       total_price = (SELECT round(sum(quantity * COALESCE(unit_price, 0)), 2) FROM order_items WHERE order_id = $1)
+		WHERE id = $1`, id); err != nil {
+		return nil, fmt.Errorf("place order: %w", err)
+	}
+	order, err := getOrder(ctx, tx, id)
+	if err != nil {
+		return nil, err
+	}
+	if err = tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit placed order: %w", err)
+	}
+	return order, nil
 }
 
 // DeleteOrder удаляет заказ, его позиции и варианты, созданные только для этого заказа.
@@ -164,7 +211,7 @@ func (r *Repository) DeleteOrder(ctx context.Context, id int64) error {
 	}
 	tag, err := tx.Exec(ctx, "DELETE FROM orders WHERE id = $1", id)
 	if err != nil {
-		return err
+		return placedOrderError(err)
 	}
 	if tag.RowsAffected() == 0 {
 		return pgx.ErrNoRows
@@ -187,8 +234,12 @@ func (r *Repository) AddOrderItem(ctx context.Context, orderID, productID int64,
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	// Блокировка заказа защищает от одновременного удаления, шаблона — от одновременной правки.
-	if err = tx.QueryRow(ctx, "SELECT id FROM orders WHERE id = $1 FOR UPDATE", orderID).Scan(&orderID); err != nil {
+	var orderedAt *time.Time
+	if err = tx.QueryRow(ctx, "SELECT ordered_at FROM orders WHERE id = $1 FOR UPDATE", orderID).Scan(&orderedAt); err != nil {
 		return nil, nil, err
+	}
+	if orderedAt != nil {
+		return nil, nil, errOrderPlaced(nil)
 	}
 	var kind string
 	var price float64
@@ -281,7 +332,7 @@ func (r *Repository) DeleteOrderItem(ctx context.Context, orderID, itemID int64)
 		"DELETE FROM order_items WHERE id = $1 AND order_id = $2 RETURNING product_id",
 		itemID, orderID).Scan(&productID)
 	if err != nil {
-		return err
+		return placedOrderError(err)
 	}
 	if err = deleteUnusedVariants(ctx, tx, []int64{productID}); err != nil {
 		return err
@@ -485,7 +536,8 @@ func getItem(ctx context.Context, db constraint.DB, orderID, itemID int64) (*ent
 	return item, nil
 }
 
-// loadItems загружает позиции всех заказов одним запросом и считает итоговую стоимость.
+// loadItems загружает позиции всех заказов одним запросом. Стоимость черновика
+// считается по позициям, у оформленного заказа берётся сохранённая при оформлении.
 func loadItems(ctx context.Context, db constraint.DB, orders []entities.Order) error {
 	if len(orders) == 0 {
 		return nil
@@ -509,7 +561,9 @@ func loadItems(ctx context.Context, db constraint.DB, orders []entities.Order) e
 		}
 		order := byID[item.OrderID]
 		order.Items = append(order.Items, *item)
-		order.TotalPrice += item.Quantity * item.UnitPrice
+		if order.OrderedAt == nil {
+			order.TotalPrice += item.Quantity * item.UnitPrice
+		}
 	}
 	if err = rows.Err(); err != nil {
 		return fmt.Errorf("read order items: %w", err)
@@ -522,9 +576,13 @@ func loadItems(ctx context.Context, db constraint.DB, orders []entities.Order) e
 
 func scanOrder(row pgx.Row) (*entities.Order, error) {
 	var order entities.Order
+	var total *float64
 	if err := row.Scan(&order.ID, &order.Number, &order.CreatedAt, &order.Comment,
-		&order.Customer.ID, &order.Customer.Name, &order.Customer.Contact); err != nil {
+		&order.Customer.ID, &order.Customer.Name, &order.Customer.Contact, &order.OrderedAt, &total); err != nil {
 		return nil, err
+	}
+	if total != nil {
+		order.TotalPrice = *total
 	}
 	return &order, nil
 }
@@ -550,6 +608,8 @@ func orderItemWriteError(err error) error {
 		return err
 	}
 	switch {
+	case pgErr.Code == placedOrderCode:
+		return errOrderPlaced(err)
 	case pgErr.ConstraintName == "uq_order_items_order_product":
 		return apperrors.Conflict("product is already in the order", err)
 	case pgErr.ConstraintName == "chk_order_item_quantity_positive":
@@ -559,6 +619,21 @@ func orderItemWriteError(err error) error {
 		return apperrors.Validation("only final simple products or variants can be added to orders", err)
 	case pgErr.ConstraintName == "order_items_order_id_fkey" || pgErr.ConstraintName == "order_items_product_id_fkey":
 		return pgx.ErrNoRows
+	}
+	return err
+}
+
+// placedOrderCode — код ошибки триггеров, запрещающих менять оформленный заказ.
+const placedOrderCode = "BR001"
+
+func errOrderPlaced(err error) error {
+	return apperrors.Conflict("order is placed and cannot be changed", err)
+}
+
+// placedOrderError переводит ошибку триггера оформленного заказа в 409.
+func placedOrderError(err error) error {
+	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == placedOrderCode {
+		return errOrderPlaced(err)
 	}
 	return err
 }

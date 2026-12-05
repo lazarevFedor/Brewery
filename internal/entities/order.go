@@ -24,6 +24,7 @@ type Order struct {
 	Customer   Customer    `json:"customer"`
 	CreatedAt  time.Time   `json:"created_at"`
 	Comment    string      `json:"comment,omitempty"`
+	OrderedAt  *time.Time  `json:"ordered_at"`
 	TotalPrice float64     `json:"total_price"`
 	Items      []OrderItem `json:"items"`
 }

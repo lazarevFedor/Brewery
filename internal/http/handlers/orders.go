@@ -38,6 +38,9 @@ type OrderService interface {
 
 	// DeleteOrderItem удаляет позицию из заказа.
 	DeleteOrderItem(ctx context.Context, orderID, itemID int64) error
+
+	// PlaceOrder оформляет заказ: фиксирует стоимость и запрещает дальнейшие изменения.
+	PlaceOrder(ctx context.Context, id int64) (*entities.Order, error)
 }
 
 // OrderHandlers определяет HTTP-обработчики для заказов и позиций заказов.
@@ -65,6 +68,9 @@ type OrderHandlers interface {
 
 	// DeleteOrderItem обрабатывает DELETE /orders/{id}/items/{item_id}.
 	DeleteOrderItem(c *gin.Context)
+
+	// PlaceOrder обрабатывает POST /orders/{id}/place.
+	PlaceOrder(c *gin.Context)
 }
 
 type createOrderRequest struct {
@@ -99,6 +105,7 @@ type orderResponse struct {
 	Customer   customerResponse    `json:"customer"`
 	CreatedAt  time.Time           `json:"created_at"`
 	Comment    string              `json:"comment,omitempty"`
+	OrderedAt  *time.Time          `json:"ordered_at"`
 	TotalPrice float64             `json:"total_price"`
 	Items      []orderItemResponse `json:"items"`
 }
@@ -128,6 +135,7 @@ func newOrderResponse(order entities.Order) orderResponse {
 		Customer:   newCustomerResponse(order.Customer),
 		CreatedAt:  order.CreatedAt,
 		Comment:    order.Comment,
+		OrderedAt:  order.OrderedAt,
 		TotalPrice: order.TotalPrice,
 		Items:      newOrderItemsResponse(order.Items),
 	}
@@ -235,6 +243,30 @@ func (h *orderHandlers) GetOrder(c *gin.Context) {
 		return
 	}
 
+	c.JSON(http.StatusOK, newOrderResponse(*order))
+}
+
+// PlaceOrder обрабатывает POST /orders/{id}/place.
+func (h *orderHandlers) PlaceOrder(c *gin.Context) {
+	log, ok := getLogger(c)
+	if !ok {
+		return
+	}
+
+	id, err := getIDParam(c, "id")
+	if err != nil {
+		badRequest(c, log, apperrors.CodeInvalidID, err)
+		return
+	}
+
+	order, err := h.uc.PlaceOrder(c.Request.Context(), id)
+	if err != nil {
+		handleError(c, log, "failed to place order", err)
+		return
+	}
+
+	log.Info(c.Request.Context(), "action=place resource=order status=success",
+		zap.Int64("id", order.ID), zap.Float64("total_price", order.TotalPrice))
 	c.JSON(http.StatusOK, newOrderResponse(*order))
 }
 
