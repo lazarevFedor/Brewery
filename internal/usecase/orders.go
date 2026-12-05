@@ -46,6 +46,9 @@ type OrderRepository interface {
 
 	// DeleteOrderItem удаляет позицию, принадлежащую указанному заказу.
 	DeleteOrderItem(ctx context.Context, orderID, itemID int64) error
+
+	// PlaceOrder оформляет заказ и сохраняет его итоговую стоимость.
+	PlaceOrder(ctx context.Context, id int64) (*entities.Order, error)
 }
 
 // OrderService управляет заказами и проверяет конфигурацию их позиций.
@@ -174,7 +177,7 @@ func (s *OrderService) UpdateOrder(ctx context.Context, id int64, updates map[st
 				return nil, apperrors.BadRequest("comment must be valid UTF-8 text without NUL characters", nil)
 			}
 			fields[field] = strings.TrimSpace(raw)
-		case "id", "created_at":
+		case "id", "created_at", "ordered_at", "total_price":
 			return nil, apperrors.BadRequest(field+" cannot be updated", nil)
 		default:
 			return nil, apperrors.BadRequest(fmt.Sprintf("unknown order field %q", field), nil)
@@ -198,6 +201,25 @@ func (s *OrderService) UpdateOrder(ctx context.Context, id int64, updates map[st
 	}
 	if order == nil {
 		return nil, apperrors.NotFound("order not found", nil)
+	}
+	return order, nil
+}
+
+// PlaceOrder оформляет заказ. Оформить можно только черновик с позициями,
+// после оформления заказ и его позиции не меняются.
+func (s *OrderService) PlaceOrder(ctx context.Context, id int64) (*entities.Order, error) {
+	if id <= 0 {
+		return nil, apperrors.BadRequest("order id must be positive", nil)
+	}
+	if s.repo == nil {
+		return nil, apperrors.NotImplemented()
+	}
+	order, err := s.repo.PlaceOrder(ctx, id)
+	if err != nil {
+		return nil, orderResourceError(err, "order not found")
+	}
+	if order == nil {
+		return nil, errors.New("repository did not return the placed order")
 	}
 	return order, nil
 }

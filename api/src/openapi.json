@@ -189,6 +189,9 @@
     "/orders/{id}": {
       "$ref": "./paths/orders/order_by_id.json"
     },
+    "/orders/{id}/place": {
+      "$ref": "./paths/orders/order_place.json"
+    },
     "/orders/{id}/items": {
       "$ref": "./paths/orders/order_items.json"
     },
