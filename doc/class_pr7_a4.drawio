@@ -1,4 +1,4 @@
-<mxfile host="drawio-plugin" modified="2026-12-05T15:16:11.270Z" agent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36" etag="KdVuoup89vV5B0rcDzwq" version="22.1.22" type="embed">
+<mxfile host="drawio-plugin" modified="2026-12-05T20:59:13.143Z" agent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36" etag="Nwfd9hWu7UTuFoxY0twn" version="22.1.22" type="embed">
   <diagram id="entities-uml" name="Заказы, конфигурация и ограничения">
     <mxGraphModel dx="1366" dy="662" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1135" pageHeight="1600" math="0" shadow="0">
       <root>
@@ -17,7 +17,7 @@
           <mxGeometry y="98" width="230" height="104" as="geometry" />
         </mxCell>
         <mxCell id="Order" value="Order" style="swimlane;shape=swimlane;html=0;horizontal=1;startSize=30;rounded=0;collapsible=0;container=1;recursiveResize=0;fillColor=#fef3c7;swimlaneFillColor=#ffffff;strokeColor=#b7791f;fontColor=#0f172a;fontSize=18;fontStyle=1;align=center;" parent="1" vertex="1">
-          <mxGeometry x="435" y="35" width="255" height="310" as="geometry" />
+          <mxGeometry x="435" y="35" width="255" height="350" as="geometry" />
         </mxCell>
         <mxCell id="Order-attributes" value="+ ID: int64&#xa;+ Number: string&#xa;+ CreatedAt: *time.Time&#xa;+ Comment: string&#xa;+ TotalPrice: float64&#xa;+ Customer: Customer" style="text;strokeColor=none;fillColor=none;html=0;align=left;verticalAlign=top;spacing=0;spacingLeft=12;spacingTop=6;overflow=hidden;whiteSpace=nowrap;fontColor=#0f172a;fontFamily=Courier New;fontSize=15;" parent="Order" connectable="0" vertex="1">
           <mxGeometry y="30" width="255" height="138" as="geometry" />
@@ -25,8 +25,8 @@
         <mxCell id="Order-method-separator" value="" style="line;shape=line;strokeColor=#b7791f;" parent="Order" connectable="0" vertex="1">
           <mxGeometry y="137" width="255" height="53" as="geometry" />
         </mxCell>
-        <mxCell id="Order-methods" value="+ Create()&#xa;+ Get()&#xa;+ Delete()&#xa;+ GetItems()&#xa;+ AddItem()&#xa;+ RemoveItem()&#xa;+ CalculateTotal()" style="text;strokeColor=none;fillColor=none;html=0;align=left;verticalAlign=top;spacing=0;spacingLeft=12;spacingTop=6;overflow=hidden;whiteSpace=nowrap;fontColor=#0f172a;fontFamily=Courier New;fontSize=15;" parent="Order" connectable="0" vertex="1">
-          <mxGeometry y="169" width="255" height="138" as="geometry" />
+        <mxCell id="Order-methods" value="+ Create()&#xa;+ Get()&#xa;+ Update()&#xa;+ Place()&#xa;+ Delete()&#xa;+ GetItems()&#xa;+ AddItem()&#xa;+ RemoveItem()&#xa;+ CalculateTotal()" style="text;strokeColor=none;fillColor=none;html=0;align=left;verticalAlign=top;spacing=0;spacingLeft=12;spacingTop=6;overflow=hidden;whiteSpace=nowrap;fontColor=#0f172a;fontFamily=Courier New;fontSize=15;" parent="Order" connectable="0" vertex="1">
+          <mxGeometry y="169" width="255" height="181" as="geometry" />
         </mxCell>
         <mxCell id="OrderItem" value="OrderItem" style="swimlane;shape=swimlane;html=0;horizontal=1;startSize=30;rounded=0;collapsible=0;container=1;recursiveResize=0;fillColor=#fef3c7;swimlaneFillColor=#ffffff;strokeColor=#b7791f;fontColor=#0f172a;fontSize=18;fontStyle=1;align=center;" parent="1" vertex="1">
           <mxGeometry x="855" y="35" width="240" height="134" as="geometry" />
@@ -256,25 +256,6 @@
         <mxCell id="NGegBNrzen7TW_4HFldv-24" value="0..1" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=20;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="spec-range" connectable="0" vertex="1">
           <mxGeometry x="1" relative="1" as="geometry">
             <mxPoint x="-27" y="-20" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="value-range" value="" style="noEdgeStyle=1;html=0;rounded=0;strokeColor=#475569;strokeWidth=1.6;startArrow=none;endArrow=none;exitX=0.178571;exitY=1.0;entryX=0.886792;entryY=0.0;exitPerimeter=0;entryPerimeter=0;" parent="1" target="RangeParameter" edge="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="865" y="1155" />
-              <mxPoint x="695" y="1155" />
-            </Array>
-            <mxPoint x="864.9998799999998" y="1004" as="sourcePoint" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="NGegBNrzen7TW_4HFldv-13" value="0..*" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;inheritText=fontFamily,fontColor,fontStyle,textOpacity,labelBorderColor,labelBorderWidth,labelBackgroundColor,defaultLabelBackgroundColor,labelPadding;fontSize=20;" parent="value-range" connectable="0" vertex="1">
-          <mxGeometry x="-1" relative="1" as="geometry">
-            <mxPoint x="-25" y="14" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="NGegBNrzen7TW_4HFldv-25" value="0..1" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=20;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="value-range" connectable="0" vertex="1">
-          <mxGeometry x="1" relative="1" as="geometry">
-            <mxPoint x="35" y="-20" as="offset" />
           </mxGeometry>
         </mxCell>
         <mxCell id="enum-values" value="" style="noEdgeStyle=1;html=0;rounded=0;strokeColor=#475569;strokeWidth=1.6;startArrow=diamondThin;startFill=0;startSize=15;endArrow=none;exitX=0.5;exitY=1.0;entryX=0.5;entryY=1.0;exitPerimeter=0;entryPerimeter=0;" parent="1" source="EnumClass" target="EnumValue" edge="1">
