@@ -7,7 +7,10 @@ import (
 	"Brewery/internal/http/middleware"
 	"Brewery/internal/http/routers"
 	"Brewery/internal/repository/class"
+	"Brewery/internal/repository/constraint"
+	"Brewery/internal/repository/customer"
 	"Brewery/internal/repository/operation"
+	"Brewery/internal/repository/order"
 	"Brewery/internal/repository/product"
 	"Brewery/internal/usecase"
 	"Brewery/migrator"
@@ -68,12 +71,9 @@ func main() {
 	equipmentRepo := usecase.NewEquipmentRepository(pool)
 	operationRepo := operation.NewRepository(pool)
 
-	// Здесь подключаются PostgreSQL-репозитории после реализации их контрактов.
-	var (
-		customerRepo    usecase.CustomerRepository
-		orderRepo       usecase.OrderRepository
-		constraintsRepo usecase.ConstraintsRepository
-	)
+	customerRepo := customer.NewRepository(pool)
+	orderRepo := order.NewRepository(pool)
+	constraintsRepo := constraint.NewRepository(pool)
 
 	classService := usecase.NewClassService(classRepo, classParametersRepo)
 	productService := usecase.NewProductService(productRepo, enumValuesRepo, classParametersRepo, classRepo, materialRepo)

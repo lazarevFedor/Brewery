@@ -122,7 +122,7 @@ func (s *RangeParametersService) UpdateRangeParameter(ctx context.Context, id in
 			if !ok || !validParameterPrice(price) {
 				return nil, apperrors.BadRequest("price_per_unit must be between 0 and 9999999999.99", nil)
 			}
-			repositoryUpdates["unit_price"] = price
+			repositoryUpdates["price_per_unit"] = price
 			continue
 		default:
 			return nil, apperrors.BadRequest(fmt.Sprintf("unknown parameter: %s", field), nil)

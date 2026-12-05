@@ -3289,6 +3289,55 @@
           "404": {
             "$ref": "#/components/responses/404_not_found"
           },
+          "409": {
+            "$ref": "#/components/responses/409_conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
+          }
+        },
+        "description": "Оформленный заказ (ordered_at не null) изменить нельзя: ответ 409."
+      }
+    },
+    "/orders/{id}/place": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Place order",
+        "description": "Оформляет заказ («Заказать»): записывает время оформления ordered_at и итоговую стоимость total_price, посчитанную по позициям. После оформления заказ нельзя изменить или удалить, его позиции нельзя добавлять, менять и удалять (409). Пустой заказ оформить нельзя (422).",
+        "operationId": "placeOrder",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Заказ оформлен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400_bad_request"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_not_found"
+          },
+          "409": {
+            "$ref": "#/components/responses/409_conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/422_validation_error"
+          },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
           },
@@ -3304,7 +3353,7 @@
           "Orders"
         ],
         "summary": "Add product to order",
-        "description": "Добавляет финальное изделие (is_final_product=true) в заказ. Если указано изделие с kind=simple, оно добавляется напрямую. Для шаблона (kind=template) сервер проверяет переданные parameters и вычисляет все правила шаблона на фиксированных и выбранных значениях. Если все правила выполнены, сервер создаёт вариант исполнения (kind=variant), рассчитывает unit_price и добавляет вариант в заказ в одной транзакции.",
+        "description": "Добавляет финальное изделие (is_final_product=true) в заказ. Если указано изделие с kind=simple, оно добавляется напрямую. Для шаблона (kind=template) сервер проверяет переданные parameters и вычисляет все правила шаблона на фиксированных и выбранных значениях. Если все правила выполнены, сервер создаёт вариант исполнения (kind=variant), рассчитывает unit_price и добавляет вариант в заказ в одной транзакции. Оформленный заказ (ordered_at не null) изменить нельзя: ответ 409.",
         "operationId": "addOrderItem",
         "parameters": [
           {
@@ -3358,6 +3407,9 @@
           "404": {
             "$ref": "#/components/responses/404_not_found"
           },
+          "409": {
+            "$ref": "#/components/responses/409_conflict"
+          },
           "422": {
             "description": "Некорректные параметры конфигурации или нарушение правила шаблона. При нарушении правила ответ содержит rule_code и сообщение этого правила.",
             "content": {
@@ -3406,6 +3458,59 @@
       }
     },
     "/orders/{id}/items/{item_id}": {
+      "patch": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Update order item quantity",
+        "operationId": "updateOrderItem",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          },
+          {
+            "$ref": "#/components/parameters/itemId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderItemUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Позиция с новым количеством",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400_bad_request"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_not_found"
+          },
+          "409": {
+            "$ref": "#/components/responses/409_conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
+          }
+        },
+        "description": "Оформленный заказ (ordered_at не null) изменить нельзя: ответ 409."
+      },
       "delete": {
         "tags": [
           "Orders"
@@ -3430,13 +3535,17 @@
           "404": {
             "$ref": "#/components/responses/404_not_found"
           },
+          "409": {
+            "$ref": "#/components/responses/409_conflict"
+          },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
           },
           "501": {
             "$ref": "#/components/responses/501_not_implemented"
           }
-        }
+        },
+        "description": "Оформленный заказ (ordered_at не null) изменить нельзя: ответ 409."
       }
     }
   },
@@ -4547,6 +4656,7 @@
           "number",
           "customer",
           "created_at",
+          "ordered_at",
           "total_price",
           "items"
         ],
@@ -4572,11 +4682,18 @@
             "type": "string",
             "example": "Доставка ко входу со двора"
           },
+          "ordered_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Время оформления заказа (POST /orders/{id}/place). null — заказ ещё черновик и его можно менять",
+            "example": "2026-12-05T16:40:00Z"
+          },
           "total_price": {
             "type": "number",
             "format": "double",
             "minimum": 0,
-            "description": "Полная стоимость заказа (сумма quantity * unit_price по всем позициям)",
+            "description": "Полная стоимость заказа. У черновика считается при каждом чтении как сумма quantity * unit_price по позициям, у оформленного заказа — значение, сохранённое при оформлении",
             "example": 825.0
           },
           "items": {
@@ -4704,6 +4821,24 @@
               ]
             },
             "default": {}
+          }
+        }
+      },
+      "OrderItemUpdate": {
+        "type": "object",
+        "description": "Изменяет количество изделия в позиции заказа. Изделие, вариант и цена за единицу не меняются, итоговая стоимость заказа пересчитывается.",
+        "required": [
+          "quantity"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "quantity": {
+            "type": "number",
+            "format": "double",
+            "exclusiveMinimum": true,
+            "minimum": 0,
+            "description": "Новое количество единиц изделия (numeric(10,3), > 0)",
+            "example": 10
           }
         }
       },
