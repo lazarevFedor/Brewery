@@ -10,25 +10,25 @@ import (
 const (
 	rangeParametersTable = "range_parameters"
 
-	rangeParameterFields = "id, min_val, max_val, field_name, inheritable, unit, unit_price"
+	rangeParameterFields = "id, min_val, max_val, field_name, inheritable, unit, price_per_unit::double precision"
 )
 
 // InsertRangeParameter возвращает запрос для вставки
 // нового числового параметра в базу данных.
 func InsertRangeParameter(param *entities.RangeParameter) sq.InsertBuilder {
 	data := map[string]any{
-		"min_val":     param.MinValue,
-		"max_val":     param.MaxValue,
-		"field_name":  param.FieldName,
-		"inheritable": param.Inheritable,
-		"unit":        param.Unit,
-		"unit_price":  param.PricePerUnit,
+		"min_val":        param.MinValue,
+		"max_val":        param.MaxValue,
+		"field_name":     param.FieldName,
+		"inheritable":    param.Inheritable,
+		"unit":           param.Unit,
+		"price_per_unit": param.PricePerUnit,
 	}
 
 	return psql.
 		Insert(rangeParametersTable).
 		SetMap(data).
-		Suffix("RETURNING id, unit_price")
+		Suffix("RETURNING id, price_per_unit::double precision")
 }
 
 // UpdateRangeParameter возвращает запрос для обновления

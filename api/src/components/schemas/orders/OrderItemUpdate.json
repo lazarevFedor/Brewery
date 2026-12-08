@@ -1,0 +1,18 @@
+{
+  "type": "object",
+  "description": "Изменяет количество изделия в позиции заказа. Изделие, вариант и цена за единицу не меняются, итоговая стоимость заказа пересчитывается.",
+  "required": [
+    "quantity"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "quantity": {
+      "type": "number",
+      "format": "double",
+      "exclusiveMinimum": true,
+      "minimum": 0,
+      "description": "Новое количество единиц изделия (numeric(10,3), > 0)",
+      "example": 10
+    }
+  }
+}

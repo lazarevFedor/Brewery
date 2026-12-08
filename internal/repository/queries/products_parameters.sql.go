@@ -40,7 +40,7 @@ func (q *Queries) DeleteProductParameterFields(ctx context.Context, arg DeletePr
 const getProductParameterCost = `-- name: GetProductParameterCost :one
 SELECT COALESCE(SUM(cost), 0)::double precision AS parameter_cost
 FROM (
-    SELECT pp.numeric_value * rp.unit_price AS cost
+    SELECT pp.numeric_value * rp.price_per_unit AS cost
     FROM products_parameters pp
     JOIN range_parameters rp ON rp.id = pp.range_parameter
     WHERE pp.product_id = $1

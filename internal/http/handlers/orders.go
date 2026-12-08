@@ -33,8 +33,14 @@ type OrderService interface {
 	// AddOrderItem добавляет финальное изделие в заказ (при передаче шаблона создает вариант исполнения на лету).
 	AddOrderItem(ctx context.Context, orderID, productID int64, quantity float64, parameters map[string]any) (*entities.OrderItem, error)
 
+	// UpdateOrderItemQuantity меняет количество изделия в позиции заказа.
+	UpdateOrderItemQuantity(ctx context.Context, orderID, itemID int64, quantity float64) (*entities.OrderItem, error)
+
 	// DeleteOrderItem удаляет позицию из заказа.
 	DeleteOrderItem(ctx context.Context, orderID, itemID int64) error
+
+	// PlaceOrder оформляет заказ: фиксирует стоимость и запрещает дальнейшие изменения.
+	PlaceOrder(ctx context.Context, id int64) (*entities.Order, error)
 }
 
 // OrderHandlers определяет HTTP-обработчики для заказов и позиций заказов.
@@ -57,8 +63,14 @@ type OrderHandlers interface {
 	// AddOrderItem обрабатывает POST /orders/{id}/items.
 	AddOrderItem(c *gin.Context)
 
+	// UpdateOrderItem обрабатывает PATCH /orders/{id}/items/{item_id}.
+	UpdateOrderItem(c *gin.Context)
+
 	// DeleteOrderItem обрабатывает DELETE /orders/{id}/items/{item_id}.
 	DeleteOrderItem(c *gin.Context)
+
+	// PlaceOrder обрабатывает POST /orders/{id}/place.
+	PlaceOrder(c *gin.Context)
 }
 
 type createOrderRequest struct {
@@ -93,6 +105,7 @@ type orderResponse struct {
 	Customer   customerResponse    `json:"customer"`
 	CreatedAt  time.Time           `json:"created_at"`
 	Comment    string              `json:"comment,omitempty"`
+	OrderedAt  *time.Time          `json:"ordered_at"`
 	TotalPrice float64             `json:"total_price"`
 	Items      []orderItemResponse `json:"items"`
 }
@@ -122,6 +135,7 @@ func newOrderResponse(order entities.Order) orderResponse {
 		Customer:   newCustomerResponse(order.Customer),
 		CreatedAt:  order.CreatedAt,
 		Comment:    order.Comment,
+		OrderedAt:  order.OrderedAt,
 		TotalPrice: order.TotalPrice,
 		Items:      newOrderItemsResponse(order.Items),
 	}
@@ -232,6 +246,30 @@ func (h *orderHandlers) GetOrder(c *gin.Context) {
 	c.JSON(http.StatusOK, newOrderResponse(*order))
 }
 
+// PlaceOrder обрабатывает POST /orders/{id}/place.
+func (h *orderHandlers) PlaceOrder(c *gin.Context) {
+	log, ok := getLogger(c)
+	if !ok {
+		return
+	}
+
+	id, err := getIDParam(c, "id")
+	if err != nil {
+		badRequest(c, log, apperrors.CodeInvalidID, err)
+		return
+	}
+
+	order, err := h.uc.PlaceOrder(c.Request.Context(), id)
+	if err != nil {
+		handleError(c, log, "failed to place order", err)
+		return
+	}
+
+	log.Info(c.Request.Context(), "action=place resource=order status=success",
+		zap.Int64("id", order.ID), zap.Float64("total_price", order.TotalPrice))
+	c.JSON(http.StatusOK, newOrderResponse(*order))
+}
+
 // UpdateOrder обрабатывает PATCH /orders/{id}.
 func (h *orderHandlers) UpdateOrder(c *gin.Context) {
 	log, ok := getLogger(c)
@@ -336,6 +374,62 @@ func (h *orderHandlers) AddOrderItem(c *gin.Context) {
 		zap.Int64("product_id", req.ProductID),
 	)
 	c.JSON(http.StatusCreated, newOrderItemResponse(*item))
+}
+
+// UpdateOrderItem обрабатывает PATCH /orders/{id}/items/{item_id}.
+func (h *orderHandlers) UpdateOrderItem(c *gin.Context) {
+	log, ok := getLogger(c)
+	if !ok {
+		return
+	}
+
+	orderID, err := getIDParam(c, "id")
+	if err != nil {
+		badRequest(c, log, apperrors.CodeInvalidID, err)
+		return
+	}
+	itemID, err := getIDParam(c, "item_id")
+	if err != nil {
+		badRequest(c, log, apperrors.CodeInvalidID, err)
+		return
+	}
+
+	updates, ok := bindUpdates(c)
+	if !ok {
+		return
+	}
+	for field := range updates {
+		if field != "quantity" {
+			writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "only quantity can be updated in an order item")
+			return
+		}
+	}
+	rawQuantity, hasQuantity := updates["quantity"]
+	if !hasQuantity {
+		writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "quantity is required")
+		return
+	}
+	quantity, isNumber := rawQuantity.(float64)
+	if !isNumber || quantity <= 0 || math.IsNaN(quantity) || math.IsInf(quantity, 0) {
+		writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "quantity must be a finite positive number")
+		return
+	}
+
+	item, err := h.uc.UpdateOrderItemQuantity(c.Request.Context(), orderID, itemID, quantity)
+	if err != nil {
+		handleError(c, log, "failed to update order item", err)
+		return
+	}
+	if item == nil {
+		writeError(c, http.StatusNotFound, apperrors.CodeNotFound, "Order item not found")
+		return
+	}
+
+	log.Info(c.Request.Context(), "action=update resource=order_item status=success",
+		zap.Int64("order_id", orderID),
+		zap.Int64("item_id", itemID),
+	)
+	c.JSON(http.StatusOK, newOrderItemResponse(*item))
 }
 
 // DeleteOrderItem обрабатывает DELETE /orders/{id}/items/{item_id}.

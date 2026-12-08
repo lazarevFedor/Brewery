@@ -41,8 +41,14 @@ type OrderRepository interface {
 	// сохранённых изменений. Остальные ошибки возвращаются через error.
 	AddOrderItem(ctx context.Context, orderID, productID int64, quantity float64, values []entities.ParameterValue) (*entities.OrderItem, *entities.ConstraintViolation, error)
 
+	// UpdateOrderItemQuantity меняет количество в позиции указанного заказа.
+	UpdateOrderItemQuantity(ctx context.Context, orderID, itemID int64, quantity float64) (*entities.OrderItem, error)
+
 	// DeleteOrderItem удаляет позицию, принадлежащую указанному заказу.
 	DeleteOrderItem(ctx context.Context, orderID, itemID int64) error
+
+	// PlaceOrder оформляет заказ и сохраняет его итоговую стоимость.
+	PlaceOrder(ctx context.Context, id int64) (*entities.Order, error)
 }
 
 // OrderService управляет заказами и проверяет конфигурацию их позиций.
@@ -171,7 +177,7 @@ func (s *OrderService) UpdateOrder(ctx context.Context, id int64, updates map[st
 				return nil, apperrors.BadRequest("comment must be valid UTF-8 text without NUL characters", nil)
 			}
 			fields[field] = strings.TrimSpace(raw)
-		case "id", "created_at":
+		case "id", "created_at", "ordered_at", "total_price":
 			return nil, apperrors.BadRequest(field+" cannot be updated", nil)
 		default:
 			return nil, apperrors.BadRequest(fmt.Sprintf("unknown order field %q", field), nil)
@@ -199,6 +205,25 @@ func (s *OrderService) UpdateOrder(ctx context.Context, id int64, updates map[st
 	return order, nil
 }
 
+// PlaceOrder оформляет заказ. Оформить можно только черновик с позициями,
+// после оформления заказ и его позиции не меняются.
+func (s *OrderService) PlaceOrder(ctx context.Context, id int64) (*entities.Order, error) {
+	if id <= 0 {
+		return nil, apperrors.BadRequest("order id must be positive", nil)
+	}
+	if s.repo == nil {
+		return nil, apperrors.NotImplemented()
+	}
+	order, err := s.repo.PlaceOrder(ctx, id)
+	if err != nil {
+		return nil, orderResourceError(err, "order not found")
+	}
+	if order == nil {
+		return nil, errors.New("repository did not return the placed order")
+	}
+	return order, nil
+}
+
 // DeleteOrder удаляет заказ.
 func (s *OrderService) DeleteOrder(ctx context.Context, id int64) error {
 	if id <= 0 {
@@ -215,8 +240,8 @@ func (s *OrderService) AddOrderItem(ctx context.Context, orderID, productID int6
 	if orderID <= 0 || productID <= 0 {
 		return nil, apperrors.BadRequest("order id and product_id must be positive", nil)
 	}
-	if !(quantity > 0 && quantity <= 9_999_999.999) || math.Round(quantity*1000)/1000 != quantity {
-		return nil, apperrors.BadRequest("quantity must be positive and fit NUMERIC(10, 3)", nil)
+	if err := validateOrderQuantity(quantity); err != nil {
+		return nil, err
 	}
 	if s.repo == nil {
 		return nil, apperrors.NotImplemented()
@@ -268,6 +293,36 @@ func (s *OrderService) AddOrderItem(ctx context.Context, orderID, productID int6
 		return nil, errors.New("repository did not return the created order item")
 	}
 	return item, nil
+}
+
+// UpdateOrderItemQuantity меняет количество изделия в позиции заказа.
+// Цена за единицу и вариант не пересчитываются: они зависят только от изделия и его параметров.
+func (s *OrderService) UpdateOrderItemQuantity(ctx context.Context, orderID, itemID int64, quantity float64) (*entities.OrderItem, error) {
+	if orderID <= 0 || itemID <= 0 {
+		return nil, apperrors.BadRequest("order id and item id must be positive", nil)
+	}
+	if err := validateOrderQuantity(quantity); err != nil {
+		return nil, err
+	}
+	if s.repo == nil {
+		return nil, apperrors.NotImplemented()
+	}
+	item, err := s.repo.UpdateOrderItemQuantity(ctx, orderID, itemID, quantity)
+	if err != nil {
+		return nil, orderResourceError(err, "order item not found")
+	}
+	if item == nil {
+		return nil, apperrors.NotFound("order item not found", nil)
+	}
+	return item, nil
+}
+
+// validateOrderQuantity проверяет, что количество положительно и помещается в NUMERIC(10, 3).
+func validateOrderQuantity(quantity float64) error {
+	if !(quantity > 0 && quantity <= 9_999_999.999) || math.Round(quantity*1000)/1000 != quantity {
+		return apperrors.BadRequest("quantity must be positive and fit NUMERIC(10, 3)", nil)
+	}
+	return nil
 }
 
 // DeleteOrderItem удаляет позицию указанного заказа.

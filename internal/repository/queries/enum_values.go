@@ -34,7 +34,7 @@ func SelectEnumValues(field string, valueType entities.EnumType) sq.SelectBuilde
 			"val.value_raw",
 			"param.enum_type AS value_type",
 			"val.position",
-			"val.price",
+			"val.price::double precision",
 		).
 		From(enumValuesTable + " val").
 		Join(enumParametersTable + " param ON val.enum_parameter_id = param.id").
@@ -53,7 +53,7 @@ func SelectEnumValuesByParameterID(parameterID uint) sq.SelectBuilder {
 			"val.value_raw",
 			"param.enum_type AS value_type",
 			"val.position",
-			"val.price",
+			"val.price::double precision",
 		).
 		From(enumValuesTable + " val").
 		Join(enumParametersTable + " param ON val.enum_parameter_id = param.id").
