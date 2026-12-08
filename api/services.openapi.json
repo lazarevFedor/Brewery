@@ -32,6 +32,10 @@
       "description": "Операции, связанные с изделиями"
     },
     {
+      "name": "Configuration",
+      "description": "Ограничения шаблонов изделий и библиотека функций для технолога"
+    },
+    {
       "name": "Materials",
       "description": "Операции, связанные с составом изделия (материалами)"
     },
@@ -54,6 +58,14 @@
     {
       "name": "Equipment",
       "description": "Операции, связанные с оборудованием и приборами"
+    },
+    {
+      "name": "Customers",
+      "description": "Операции, связанные с покупателями (заказчиками)"
+    },
+    {
+      "name": "Orders",
+      "description": "Операции, связанные с заказами пользователей и позициями заказов"
     }
   ],
   "paths": {
@@ -659,6 +671,7 @@
           "Products"
         ],
         "summary": "Get all products",
+        "description": "Возвращает список изделий с kind=simple и kind=template. Варианты исполнения (variant) в общий список не включаются.",
         "operationId": "listProducts",
         "parameters": [
           {
@@ -704,6 +717,7 @@
           "Products"
         ],
         "summary": "Create product",
+        "description": "Для изделия kind=template можно передать карту правил constraints. Некорректная структура правила даёт 400, ошибка в выражении даёт 422.",
         "operationId": "createProduct",
         "security": [
           {
@@ -716,6 +730,67 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ProductCreate"
+              },
+              "examples": {
+                "simple": {
+                  "summary": "Обычное неизменяемое изделие (kind=simple)",
+                  "value": {
+                    "name": "Балтика 0",
+                    "kind": "simple",
+                    "class": {
+                      "name": "Светлое"
+                    },
+                    "base_id": null,
+                    "template_id": null,
+                    "price": 100.5,
+                    "amount": 100,
+                    "units": "L",
+                    "is_purchased": false,
+                    "is_final_product": true,
+                    "parameters": {
+                      "volume": 12.5,
+                      "city": "Москва"
+                    },
+                    "configurable_parameters": {}
+                  }
+                },
+                "template": {
+                  "summary": "Типовой шаблон с конфигурируемыми параметрами (kind=template)",
+                  "value": {
+                    "name": "Светлый эль с сухим охмелением",
+                    "kind": "template",
+                    "class_id": 7,
+                    "base_id": null,
+                    "template_id": null,
+                    "price": 150.0,
+                    "amount": 500,
+                    "units": "L",
+                    "is_purchased": false,
+                    "is_final_product": true,
+                    "parameters": {
+                      "batch_volume_l": 500
+                    },
+                    "constraints": {
+                      "second_addition": {
+                        "kind": "expr",
+                        "message": "Вторая порция хмеля должна быть положительной и не превышать общую массу.",
+                        "when": "is_set(second_hop_addition_g)",
+                        "assert": "second_hop_addition_g > 0 and second_hop_addition_g <= dry_hops_g"
+                      }
+                    },
+                    "configurable_parameters": {
+                      "hop_profile": {
+                        "required": true
+                      },
+                      "dry_hops_g": {
+                        "required": true
+                      },
+                      "second_hop_addition_g": {
+                        "required": false
+                      }
+                    }
+                  }
+                }
               }
             }
           }
@@ -737,8 +812,14 @@
           "409": {
             "$ref": "#/components/responses/409_conflict"
           },
+          "422": {
+            "$ref": "#/components/responses/422_constraint_expression"
+          },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
           }
         }
       }
@@ -782,6 +863,7 @@
           "Products"
         ],
         "summary": "Update product",
+        "description": "Переданные правила из constraints проверяются с учётом изменений параметров шаблона в этом же запросе. Некорректная структура правила даёт 400, ошибка в выражении даёт 422.",
         "operationId": "updateProduct",
         "security": [
           {
@@ -823,8 +905,14 @@
           "409": {
             "$ref": "#/components/responses/409_conflict"
           },
+          "422": {
+            "$ref": "#/components/responses/422_constraint_expression"
+          },
           "500": {
             "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
           }
         }
       },
@@ -863,12 +951,225 @@
         }
       }
     },
+    "/products/{id}/config": {
+      "get": {
+        "tags": [
+          "Products"
+        ],
+        "summary": "Get configurable parameters for a template product",
+        "description": "Возвращает шаблон изделия, его фиксированные значения, конфигурируемые параметры с признаком обязательности required, диапазонами min_val/max_val и допустимыми значениями перечислений, а также коды и сообщения правил шаблона.",
+        "operationId": "getProductConfig",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Конфигурация параметров шаблона",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductConfig"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400_bad_request"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_not_found"
+          },
+          "422": {
+            "$ref": "#/components/responses/422_validation_error"
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
+          }
+        }
+      }
+    },
+    "/products/{id}/config/constraints": {
+      "get": {
+        "tags": [
+          "Configuration"
+        ],
+        "operationId": "getTemplateConstraints",
+        "summary": "Получить правила шаблона для редактирования",
+        "description": "Возвращает технологу исходный текст выражений и сообщение каждого правила под его постоянным кодом.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Правила выбранного шаблона.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateConstraintsResponse"
+                },
+                "examples": {
+                  "configured": {
+                    "summary": "Шаблон с правилом дозировки и необязательной второй порцией",
+                    "value": {
+                      "constraints": {
+                        "hop_dosage": {
+                          "kind": "expr",
+                          "message": "Дозировка хмеля должна быть от 1 до 3 г/л.",
+                          "assert": "RatioInRange(dry_hops_g, batch_volume_l, 1, 3)"
+                        },
+                        "second_addition": {
+                          "kind": "expr",
+                          "message": "Вторая порция должна быть положительной и не превышать общую массу.",
+                          "when": "is_set(second_hop_addition_g)",
+                          "assert": "second_hop_addition_g > 0 and second_hop_addition_g <= dry_hops_g"
+                        }
+                      }
+                    }
+                  },
+                  "empty": {
+                    "summary": "Шаблон без правил",
+                    "value": {
+                      "constraints": {}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400_bad_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_not_found"
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
+          }
+        }
+      }
+    },
+    "/config/functions/{code}": {
+      "put": {
+        "tags": [
+          "Configuration"
+        ],
+        "operationId": "putConfigFunction",
+        "summary": "Создать или заменить библиотечную функцию",
+        "description": "Технолог задаёт функцию для использования в правилах разных шаблонов. Если код уже существует, переданные аргументы, тип результата и текст формулы целиком заменяют прежнее определение.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "description": "Уникальное имя, по которому функция вызывается в выражениях.",
+            "schema": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "example": "RatioInRange"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfigFunctionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Функция создана."
+          },
+          "204": {
+            "description": "Определение существующей функции заменено."
+          },
+          "400": {
+            "description": "Некорректный код функции или структура тела запроса.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": "BAD_REQUEST",
+                  "message": "body must not be blank"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
+          },
+          "409": {
+            "description": "Изменение сигнатуры нарушает сохранённое правило или вызов в другой функции.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": "CONFLICT",
+                  "message": "RatioInRange is used by constraint hop_compatibility with four arguments"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Ошибка в формуле, несоответствие типов, повтор имени аргумента или цикл вызовов функций.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": "VALIDATION_ERROR",
+                  "message": "body must return boolean, got number"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
+          }
+        }
+      }
+    },
     "/products/search": {
       "get": {
         "tags": [
           "Products"
         ],
         "summary": "Filter products by exact parameter values",
+        "description": "Поиск изделий (только kind=simple и kind=template; варианты исполнения variant исключены).",
         "operationId": "searchProducts",
         "parameters": [
           {
@@ -910,6 +1211,7 @@
           "Products"
         ],
         "summary": "Get products by class",
+        "description": "Возвращает изделия класса с kind=simple и kind=template. Варианты исполнения (variant) исключены.",
         "operationId": "listProductsByClass",
         "parameters": [
           {
@@ -954,6 +1256,7 @@
           "Products"
         ],
         "summary": "Search products in class by parameter ranges",
+        "description": "Поиск изделий класса по параметрам (только kind=simple и kind=template; варианты исполнения variant исключены).",
         "operationId": "searchProductsByClass",
         "parameters": [
           {
@@ -1259,7 +1562,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/Product"
+                    "$ref": "#/components/schemas/MaterialUsage"
                   }
                 }
               }
@@ -1654,7 +1957,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/EnumValue"
+                    "$ref": "#/components/schemas/EnumValueRead"
                   }
                 }
               }
@@ -2216,7 +2519,7 @@
           "Operations"
         ],
         "summary": "Get product tech card (routing card)",
-        "description": "Возвращает цепочку операций, нормы расхода всех материалов и общую стоимость покупных материалов и труда на указанное количество изделий.",
+        "description": "Возвращает цепочку операций, нормы расхода всех материалов и общую стоимость покупных материалов, труда и параметров на указанное количество изделий.",
         "operationId": "getProductTechCard",
         "parameters": [
           {
@@ -2590,6 +2893,660 @@
           }
         }
       }
+    },
+    "/customers": {
+      "get": {
+        "tags": [
+          "Customers"
+        ],
+        "summary": "List customers",
+        "operationId": "listCustomers",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Offset"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список покупателей",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Customer"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400_bad_request"
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Customers"
+        ],
+        "summary": "Create customer",
+        "operationId": "createCustomer",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Покупатель создан",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Customer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400_bad_request"
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
+          }
+        }
+      }
+    },
+    "/customers/{id}": {
+      "get": {
+        "tags": [
+          "Customers"
+        ],
+        "summary": "Get customer by ID",
+        "operationId": "getCustomer",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Данные покупателя",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Customer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400_bad_request"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_not_found"
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Customers"
+        ],
+        "summary": "Update customer",
+        "operationId": "updateCustomer",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Обновлённый покупатель",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Customer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400_bad_request"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_not_found"
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Customers"
+        ],
+        "summary": "Delete customer",
+        "operationId": "deleteCustomer",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Покупатель удалён"
+          },
+          "400": {
+            "$ref": "#/components/responses/400_bad_request"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_not_found"
+          },
+          "409": {
+            "$ref": "#/components/responses/409_conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
+          }
+        }
+      }
+    },
+    "/orders": {
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Get all orders",
+        "operationId": "listOrders",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Offset"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "name": "customer_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Фильтр по идентификатору покупателя"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список заказов",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Order"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400_bad_request"
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Create a new order",
+        "description": "Создаёт новый заказ для указанного покупателя. Номер (number) назначается сервером.",
+        "operationId": "createOrder",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Созданный заказ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400_bad_request"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_not_found"
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
+          }
+        }
+      }
+    },
+    "/orders/{id}": {
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Get order by ID",
+        "operationId": "getOrder",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Заказ с позициями",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400_bad_request"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_not_found"
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Update order",
+        "operationId": "updateOrder",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Обновлённый заказ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400_bad_request"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_not_found"
+          },
+          "409": {
+            "$ref": "#/components/responses/409_conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Delete order",
+        "operationId": "deleteOrder",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Заказ удалён"
+          },
+          "400": {
+            "$ref": "#/components/responses/400_bad_request"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_not_found"
+          },
+          "409": {
+            "$ref": "#/components/responses/409_conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
+          }
+        },
+        "description": "Оформленный заказ (ordered_at не null) изменить нельзя: ответ 409."
+      }
+    },
+    "/orders/{id}/place": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Place order",
+        "description": "Оформляет заказ («Заказать»): записывает время оформления ordered_at и итоговую стоимость total_price, посчитанную по позициям. После оформления заказ нельзя изменить или удалить, его позиции нельзя добавлять, менять и удалять (409). Пустой заказ оформить нельзя (422).",
+        "operationId": "placeOrder",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Заказ оформлен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400_bad_request"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_not_found"
+          },
+          "409": {
+            "$ref": "#/components/responses/409_conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/422_validation_error"
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
+          }
+        }
+      }
+    },
+    "/orders/{id}/items": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Add product to order",
+        "description": "Добавляет финальное изделие (is_final_product=true) в заказ. Если указано изделие с kind=simple, оно добавляется напрямую. Для шаблона (kind=template) сервер проверяет переданные parameters и вычисляет все правила шаблона на фиксированных и выбранных значениях. Если все правила выполнены, сервер создаёт вариант исполнения (kind=variant), рассчитывает unit_price и добавляет вариант в заказ в одной транзакции. Оформленный заказ (ordered_at не null) изменить нельзя: ответ 409.",
+        "operationId": "addOrderItem",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderItemCreate"
+              },
+              "examples": {
+                "simple_product": {
+                  "summary": "Добавление обычного изделия (kind=simple)",
+                  "value": {
+                    "product_id": 1,
+                    "quantity": 10
+                  }
+                },
+                "template_product": {
+                  "summary": "Добавление шаблона с конфигурацией (создаёт variant на лету)",
+                  "value": {
+                    "product_id": 7,
+                    "quantity": 5.5,
+                    "parameters": {
+                      "hop_profile": "Citra + Mosaic",
+                      "dry_hops_g": 250
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Позиция добавлена в заказ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400_bad_request"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_not_found"
+          },
+          "409": {
+            "$ref": "#/components/responses/409_conflict"
+          },
+          "422": {
+            "description": "Некорректные параметры конфигурации или нарушение правила шаблона. При нарушении правила ответ содержит rule_code и сообщение этого правила.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "rule_code": {
+                          "type": "string",
+                          "description": "Код нарушенного правила шаблона. Присутствует при нарушении правила."
+                        }
+                      }
+                    }
+                  ]
+                },
+                "examples": {
+                  "invalid_parameters": {
+                    "value": {
+                      "error": "VALIDATION_ERROR",
+                      "message": "Invalid parameter payload"
+                    }
+                  },
+                  "constraint_violation": {
+                    "value": {
+                      "error": "VALIDATION_ERROR",
+                      "message": "Вторая порция хмеля должна быть положительной и не превышать общую массу.",
+                      "rule_code": "second_addition"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
+          }
+        }
+      }
+    },
+    "/orders/{id}/items/{item_id}": {
+      "patch": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Update order item quantity",
+        "operationId": "updateOrderItem",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          },
+          {
+            "$ref": "#/components/parameters/itemId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderItemUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Позиция с новым количеством",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400_bad_request"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_not_found"
+          },
+          "409": {
+            "$ref": "#/components/responses/409_conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
+          }
+        },
+        "description": "Оформленный заказ (ordered_at не null) изменить нельзя: ответ 409."
+      },
+      "delete": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Delete item from order",
+        "operationId": "deleteOrderItem",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          },
+          {
+            "$ref": "#/components/parameters/itemId"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Позиция удалена из заказа"
+          },
+          "400": {
+            "$ref": "#/components/responses/400_bad_request"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_not_found"
+          },
+          "409": {
+            "$ref": "#/components/responses/409_conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          },
+          "501": {
+            "$ref": "#/components/responses/501_not_implemented"
+          }
+        },
+        "description": "Оформленный заказ (ordered_at не null) изменить нельзя: ответ 409."
+      }
     }
   },
   "components": {
@@ -2644,54 +3601,87 @@
           }
         }
       },
-      "Class": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/ClassBase"
-          },
-          {
-            "type": "object",
-            "required": [
-              "id",
-              "name",
-              "parent_id"
-            ],
-            "properties": {
-              "id": {
-                "type": "integer"
-              },
-              "parent_id": {
-                "type": "integer",
-                "nullable": true
-              },
-              "range_param_ids": {
-                "type": "array",
-                "items": {
-                  "type": "integer"
-                },
-                "default": []
-              },
-              "enum_param_ids": {
-                "type": "array",
-                "items": {
-                  "type": "integer"
-                },
-                "default": []
-              }
-            }
-          }
+      "ClassShort": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "parent_id"
         ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 3
+          },
+          "name": {
+            "type": "string",
+            "example": "Светлое пиво"
+          },
+          "parent_id": {
+            "type": "integer",
+            "nullable": true,
+            "example": 1
+          }
+        }
+      },
+      "Class": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "parent",
+          "range_parameters",
+          "enum_parameters"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parent": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ClassShort"
+              }
+            ],
+            "nullable": true
+          },
+          "range_parameters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RangeParameter"
+            },
+            "default": []
+          },
+          "enum_parameters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EnumParameter"
+            },
+            "default": []
+          }
+        },
         "example": {
-          "id": 1,
-          "name": "Пиво",
-          "parent_id": null,
-          "range_param_ids": [
-            1,
-            2
+          "id": 3,
+          "name": "Светлое пиво",
+          "parent": {
+            "id": 1,
+            "name": "Пиво",
+            "parent_id": null
+          },
+          "range_parameters": [
+            {
+              "id": 1,
+              "field_name": "alcohol",
+              "min_val": 0,
+              "max_val": 12,
+              "unit": "%",
+              "inheritable": true
+            }
           ],
-          "enum_param_ids": [
-            3
-          ]
+          "enum_parameters": []
         }
       },
       "ClassCreate": {
@@ -2731,7 +3721,7 @@
           "parent_id": {
             "type": "integer",
             "minimum": 1,
-            "description": "Moving the class adds inheritable parameters from the new parent to the moved class and its descendants. Existing parameters are preserved. A conflicting parameter name returns 409."
+            "description": "Moving a class directly between the product, operation and profession branches returns 400. Branch membership follows the nearest ancestor with one of these names, including the class itself. A class can move within its branch or via the common root. Moving the class adds inheritable parameters from the new parent to the moved class and its descendants. Existing parameters are preserved. A conflicting parameter name returns 409."
           }
         },
         "example": {
@@ -2760,6 +3750,14 @@
           "unit": {
             "type": "string",
             "example": "L"
+          },
+          "price_per_unit": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "default": 0,
+            "description": "Стоимость за единицу параметра (например, цена за 1 метр или 1 грамм)",
+            "example": 120.5
           }
         }
       },
@@ -2790,7 +3788,8 @@
               "field_name",
               "min_val",
               "max_val",
-              "inheritable"
+              "inheritable",
+              "price_per_unit"
             ],
             "properties": {
               "id": {
@@ -2815,6 +3814,12 @@
           },
           "unit": {
             "type": "string"
+          },
+          "price_per_unit": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "description": "Стоимость за единицу параметра"
           }
         }
       },
@@ -2882,23 +3887,38 @@
         }
       },
       "ParameterAggregate": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/ParameterAggregateBase"
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "range_parameters",
+          "enum_parameters"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
           },
-          {
-            "type": "object",
-            "required": [
-              "id",
-              "name"
-            ],
-            "properties": {
-              "id": {
-                "type": "integer"
-              }
-            }
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "range_parameters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RangeParameter"
+            },
+            "default": []
+          },
+          "enum_parameters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EnumParameter"
+            },
+            "default": []
           }
-        ]
+        }
       },
       "ParameterAggregateCreate": {
         "allOf": [
@@ -2937,6 +3957,15 @@
             "type": "string",
             "description": "Название продукта"
           },
+          "kind": {
+            "$ref": "#/components/schemas/ProductKind"
+          },
+          "template_id": {
+            "type": "integer",
+            "minimum": 1,
+            "nullable": true,
+            "description": "Необязательный идентификатор шаблона изделия"
+          },
           "is_final_product": {
             "type": "boolean",
             "description": "Флаг, указывающий, является ли изделие конечным готовым продуктом (true), а не базовым материалом или полуфабрикатом в переходном состоянии (false)",
@@ -2958,6 +3987,29 @@
           }
         }
       },
+      "ProductKind": {
+        "type": "string",
+        "enum": [
+          "simple",
+          "template",
+          "variant"
+        ],
+        "description": "Тип изделия: simple — неизменяемое изделие; template — шаблон (типовое изделие) с возможностью конфигурирования; variant — вариант исполнения, созданный пользователем на основе шаблона.",
+        "example": "simple"
+      },
+      "ConfigurableParameterSpec": {
+        "type": "object",
+        "required": [
+          "required"
+        ],
+        "properties": {
+          "required": {
+            "type": "boolean",
+            "description": "Признак обязательности параметра при создании варианта исполнения пользователем",
+            "example": true
+          }
+        }
+      },
       "Product": {
         "allOf": [
           {
@@ -2968,19 +4020,30 @@
             "required": [
               "id",
               "name",
-              "class_id",
-              "base_id",
+              "kind",
+              "class",
+              "base_product",
               "price",
               "is_purchased",
               "is_final_product",
-              "parameters"
+              "parameters",
+              "configurable_parameters"
             ],
             "properties": {
               "id": {
                 "type": "integer"
               },
               "class": {
-                "$ref": "#/components/schemas/ClassBase"
+                "$ref": "#/components/schemas/ClassShort"
+              },
+              "base_product": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ProductShort"
+                  }
+                ],
+                "nullable": true,
+                "description": "Базовое изделие, на основе которого создано текущее"
               },
               "parameters": {
                 "type": "object",
@@ -2996,16 +4059,16 @@
                   ]
                 }
               },
-              "class_id": {
-                "type": "integer"
-              },
-              "base_id": {
-                "type": "integer",
-                "nullable": true,
-                "description": "ID базового изделия, на основе которого создано текущее"
+              "configurable_parameters": {
+                "type": "object",
+                "description": "Параметры класса, предназначенные для динамического конфигурирования пользователем (только для kind=template). Ключи не должны пересекаться с parameters.",
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/ConfigurableParameterSpec"
+                },
+                "default": {}
               },
               "amount": {
-                "type": "integer"
+                "type": "number"
               },
               "units": {
                 "type": "string"
@@ -3020,11 +4083,14 @@
             "example": {
               "id": 1,
               "name": "Балтика 0",
+              "kind": "simple",
+              "template_id": null,
               "class": {
-                "name": "Светлое"
+                "id": 3,
+                "name": "Светлое",
+                "parent_id": 1
               },
-              "class_id": 1,
-              "base_id": null,
+              "base_product": null,
               "price": 100.5,
               "is_purchased": false,
               "is_final_product": true,
@@ -3033,7 +4099,8 @@
               "parameters": {
                 "alcohol": 0.5,
                 "density": 11.0
-              }
+              },
+              "configurable_parameters": {}
             }
           }
         ]
@@ -3050,6 +4117,15 @@
             ],
             "description": "Цена обязательна при is_purchased = true. При is_purchased = false или пропущенном флаге можно опустить price. В этом случае цена равна 0.",
             "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "simple",
+                  "template"
+                ],
+                "default": "simple",
+                "description": "Тип создаваемого изделия (по умолчанию simple). Варианты (variant) создаются автоматически при добавлении шаблона в заказ через POST /orders/{id}/items."
+              },
               "class": {
                 "$ref": "#/components/schemas/ClassBase"
               },
@@ -3057,6 +4133,12 @@
                 "type": "integer",
                 "nullable": true,
                 "description": "ID базового изделия, на основе которого создано текущее"
+              },
+              "template_id": {
+                "type": "integer",
+                "minimum": 1,
+                "nullable": true,
+                "description": "Необязательный идентификатор шаблона изделия"
               },
               "amount": {
                 "type": "integer"
@@ -3072,7 +4154,7 @@
               "is_final_product": {
                 "type": "boolean",
                 "default": false,
-                "description": "Флаг, указывающий, является ли создаваемый продукт конечным готовым изделием",
+                "description": "Флаг конечного готового изделия. Для kind=template обязательно передать true.",
                 "example": true
               },
               "parameters": {
@@ -3089,6 +4171,20 @@
                   ]
                 }
               },
+              "configurable_parameters": {
+                "type": "object",
+                "description": "Параметры, используемые для динамической модернизации продукта (допустимо только для kind=template). Каждый параметр содержит признак обязательности required. Ключи не должны пересекаться с parameters.",
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/ConfigurableParameterSpec"
+                }
+              },
+              "constraints": {
+                "type": "object",
+                "description": "Ограничения шаблона изделия (kind=template). Ключ объекта — постоянный код правила.",
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/ConstraintInput"
+                }
+              },
               "class_id": {
                 "type": "integer",
                 "minimum": 1
@@ -3096,10 +4192,13 @@
             },
             "example": {
               "name": "Балтика 0",
+              "kind": "simple",
               "class": {
                 "name": "Светлое"
               },
               "base_id": null,
+              "template_id": null,
+              "price": 100.5,
               "amount": 100,
               "units": "L",
               "is_purchased": false,
@@ -3107,7 +4206,8 @@
               "parameters": {
                 "volume": 12.5,
                 "city": "Москва"
-              }
+              },
+              "configurable_parameters": {}
             },
             "anyOf": [
               {
@@ -3139,6 +4239,31 @@
                 }
               }
             ]
+          },
+          {
+            "anyOf": [
+              {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "simple"
+                    ]
+                  }
+                }
+              },
+              {
+                "required": [
+                  "is_final_product"
+                ],
+                "properties": {
+                  "is_final_product": {
+                    "enum": [
+                      true
+                    ]
+                  }
+                }
+              }
+            ]
           }
         ]
       },
@@ -3158,6 +4283,12 @@
                 "nullable": true,
                 "description": "Пропущенное поле или текущий ID сохраняет связь с базовым изделием и состав. Значение null снимает связь и сохраняет состав. При смене базы состав изделия приводится к составу новой базы."
               },
+              "template_id": {
+                "type": "integer",
+                "minimum": 1,
+                "nullable": true,
+                "description": "Необязательный идентификатор шаблона изделия"
+              },
               "amount": {
                 "type": "integer"
               },
@@ -3166,7 +4297,7 @@
               },
               "is_final_product": {
                 "type": "boolean",
-                "description": "Флаг, указывающий, является ли продукт конечным готовым изделием",
+                "description": "Флаг конечного готового изделия. При итоговом kind=template значение должно быть true. При смене вида на template для нефинального изделия передайте true в том же запросе.",
                 "example": true
               },
               "parameters": {
@@ -3184,11 +4315,45 @@
                     }
                   ]
                 }
+              },
+              "constraints": {
+                "type": "object",
+                "description": "Изменения правил по кодам для изделия с итоговым kind=template. Пропущенный код сохраняет правило, объект создаёт или целиком заменяет правило, null удаляет его. Пустой объект сохраняет все правила.",
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ConstraintInput"
+                    },
+                    {
+                      "type": "object",
+                      "nullable": true,
+                      "enum": [
+                        null
+                      ]
+                    }
+                  ]
+                },
+                "example": {
+                  "second_addition": null
+                }
+              },
+              "configurable_parameters": {
+                "type": "object",
+                "description": "Updates only the supplied configurable parameter specs (for template products); null removes an entry from configurable_parameters.",
+                "additionalProperties": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ConfigurableParameterSpec"
+                    }
+                  ],
+                  "nullable": true
+                }
               }
             },
-            "description": "Changing class_id revalidates retained parameters against the new class. Remove incompatible fields with null in the same request. Omitting price, is_purchased, or is_final_product preserves the current value.",
+            "description": "Changing class_id revalidates retained parameters against the new class. Remove incompatible fields with null in the same request. Omitting price, is_purchased, is_final_product, or kind preserves the current value. Updating id is not allowed.",
             "example": {
               "name": "Балтика 0 Экстра",
+              "kind": "template",
               "price": 120.5,
               "is_purchased": false,
               "is_final_product": true,
@@ -3199,6 +4364,547 @@
             }
           }
         ]
+      },
+      "ConstraintInput": {
+        "type": "object",
+        "description": "Исходное правило шаблона. Технолог использует имена фиксированных и конфигурируемых параметров, константы, арифметику, сравнения, and, or, not, in, is_set и библиотечные функции. Имена полей с дефисами, пробелами или зарезервированными словами можно указать в виде params[\"имя поля\"]. Сервер проверяет выражения и компилирует их при сохранении.",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "message",
+          "assert"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "expr"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Сообщение для заказчика при нарушении правила."
+          },
+          "assert": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Выражение типа boolean. Значение true означает, что проверка пройдена."
+          },
+          "when": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Необязательное условие типа boolean. При false правило пройдено без вычисления assert. При true или при отсутствии when вычисляется assert."
+          }
+        },
+        "example": {
+          "kind": "expr",
+          "message": "Дозировка хмеля должна быть от 1 до 3 г/л.",
+          "assert": "RatioInRange(dry_hops_g, batch_volume_l, 1, 3)"
+        }
+      },
+      "TemplateConstraintsResponse": {
+        "type": "object",
+        "required": [
+          "constraints"
+        ],
+        "properties": {
+          "constraints": {
+            "type": "object",
+            "description": "Редактируемые правила по постоянному непустому коду. Если у шаблона нет правил, возвращается пустой объект.",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ConstraintInput"
+            }
+          }
+        }
+      },
+      "ConfigValueType": {
+        "type": "string",
+        "enum": [
+          "number",
+          "string",
+          "boolean",
+          "enum"
+        ]
+      },
+      "FunctionArgument": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "type"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Имя аргумента в теле формулы."
+          },
+          "type": {
+            "$ref": "#/components/schemas/ConfigValueType"
+          },
+          "enum_parameter_id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "ID параметра перечисления, если аргумент типа enum связан с конкретным справочником."
+          }
+        },
+        "anyOf": [
+          {
+            "not": {
+              "required": [
+                "enum_parameter_id"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "type": {
+                "enum": [
+                  "enum"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "ConfigFunctionInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "arguments",
+          "result_type",
+          "body"
+        ],
+        "properties": {
+          "arguments": {
+            "type": "array",
+            "description": "Аргументы в порядке вызова. Имена уникальны внутри функции. Для функции без аргументов передаётся пустой массив.",
+            "items": {
+              "$ref": "#/components/schemas/FunctionArgument"
+            }
+          },
+          "result_type": {
+            "$ref": "#/components/schemas/ConfigValueType"
+          },
+          "body": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Текст формулы, в которой имена параметров обозначают формальные аргументы. Тип выражения должен совпадать с result_type."
+          }
+        },
+        "example": {
+          "arguments": [
+            {
+              "name": "mass",
+              "type": "number"
+            },
+            {
+              "name": "volume",
+              "type": "number"
+            },
+            {
+              "name": "lo",
+              "type": "number"
+            },
+            {
+              "name": "hi",
+              "type": "number"
+            }
+          ],
+          "result_type": "boolean",
+          "body": "volume > 0 and mass / volume >= lo and mass / volume <= hi"
+        }
+      },
+      "ProductConfig": {
+        "type": "object",
+        "required": [
+          "product",
+          "range_parameters",
+          "enum_parameters",
+          "fixed_parameters",
+          "constraints"
+        ],
+        "properties": {
+          "product": {
+            "$ref": "#/components/schemas/ProductShort"
+          },
+          "fixed_parameters": {
+            "type": "object",
+            "description": "Фиксированные значения параметров шаблона по именам полей. Сервер использует их при проверке конфигурации.",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "default": {},
+            "example": {
+              "batch_volume_l": 500
+            }
+          },
+          "constraints": {
+            "type": "array",
+            "description": "Краткий список правил шаблона для заказчика.",
+            "items": {
+              "type": "object",
+              "required": [
+                "code",
+                "message"
+              ],
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "example": "second_addition"
+                },
+                "message": {
+                  "type": "string",
+                  "example": "Вторая порция хмеля должна быть положительной и не превышать общую массу."
+                }
+              }
+            },
+            "default": []
+          },
+          "range_parameters": {
+            "type": "array",
+            "description": "Числовые параметры из configurable_parameters шаблона с ограничениями min_val/max_val и флагом обязательности required.",
+            "items": {
+              "type": "object",
+              "required": [
+                "parameter",
+                "required"
+              ],
+              "properties": {
+                "parameter": {
+                  "$ref": "#/components/schemas/RangeParameter"
+                },
+                "required": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "default": []
+          },
+          "enum_parameters": {
+            "type": "array",
+            "description": "Перечисляемые параметры из configurable_parameters шаблона с флагом обязательности required и перечнем допустимых значений.",
+            "items": {
+              "type": "object",
+              "required": [
+                "parameter",
+                "required",
+                "values"
+              ],
+              "properties": {
+                "parameter": {
+                  "$ref": "#/components/schemas/EnumParameter"
+                },
+                "required": {
+                  "type": "boolean"
+                },
+                "values": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "value",
+                      "position",
+                      "price"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "integer"
+                      },
+                      "value": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          }
+                        ]
+                      },
+                      "position": {
+                        "type": "integer"
+                      },
+                      "price": {
+                        "type": "number",
+                        "format": "double",
+                        "minimum": 0,
+                        "description": "Стоимость данного значения перечисления"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "default": []
+          }
+        }
+      },
+      "Order": {
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "customer",
+          "created_at",
+          "ordered_at",
+          "total_price",
+          "items"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "number": {
+            "type": "string",
+            "description": "Уникальный номер заказа, генерируемый сервером",
+            "example": "ORD-2026-0001"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/Customer"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-01T01:20:00Z"
+          },
+          "comment": {
+            "type": "string",
+            "example": "Доставка ко входу со двора"
+          },
+          "ordered_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Время оформления заказа (POST /orders/{id}/place). null — заказ ещё черновик и его можно менять",
+            "example": "2026-12-05T16:40:00Z"
+          },
+          "total_price": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "description": "Полная стоимость заказа. У черновика считается при каждом чтении как сумма quantity * unit_price по позициям, у оформленного заказа — значение, сохранённое при оформлении",
+            "example": 825.0
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderItem"
+            },
+            "default": []
+          }
+        }
+      },
+      "OrderCreate": {
+        "type": "object",
+        "required": [
+          "customer_id"
+        ],
+        "properties": {
+          "customer_id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Идентификатор покупателя (customers.id)",
+            "example": 1
+          },
+          "comment": {
+            "type": "string",
+            "description": "Комментарий к заказу",
+            "example": "Доставка ко входу со двора"
+          }
+        }
+      },
+      "OrderUpdate": {
+        "type": "object",
+        "description": "Обновляет переданные поля заказа. Изменение id и created_at не допускается.",
+        "properties": {
+          "customer_id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Идентификатор покупателя (customers.id)",
+            "example": 2
+          },
+          "number": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Номер заказа",
+            "example": "ORD-2026-0002"
+          },
+          "comment": {
+            "type": "string",
+            "nullable": true,
+            "description": "Комментарий к заказу",
+            "example": "Позвонить за час до доставки"
+          }
+        }
+      },
+      "OrderItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "order_id",
+          "product",
+          "quantity",
+          "unit_price"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 10
+          },
+          "order_id": {
+            "type": "integer",
+            "example": 1
+          },
+          "product": {
+            "$ref": "#/components/schemas/ProductShort"
+          },
+          "quantity": {
+            "type": "number",
+            "format": "double",
+            "exclusiveMinimum": true,
+            "minimum": 0,
+            "description": "Количество единиц изделия",
+            "example": 5.5
+          },
+          "unit_price": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "description": "Цена за единицу изделия, вычисляемая на сервере",
+            "example": 150.0
+          }
+        }
+      },
+      "OrderItemCreate": {
+        "type": "object",
+        "required": [
+          "product_id",
+          "quantity"
+        ],
+        "properties": {
+          "product_id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Идентификатор финального изделия (is_final_product = true): готового простого (kind = simple) либо шаблона (kind = template) для создания варианта на лету",
+            "example": 42
+          },
+          "quantity": {
+            "type": "number",
+            "format": "double",
+            "exclusiveMinimum": true,
+            "minimum": 0,
+            "description": "Количество единиц изделия (numeric(10,3), > 0)",
+            "example": 5.5
+          },
+          "parameters": {
+            "type": "object",
+            "description": "Значения конфигурируемых параметров шаблона (используется при заказе изделия с kind = template; все параметры с required=true обязательны). Для kind = simple должно быть пустым или отсутствовать.",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "default": {}
+          }
+        }
+      },
+      "OrderItemUpdate": {
+        "type": "object",
+        "description": "Изменяет количество изделия в позиции заказа. Изделие, вариант и цена за единицу не меняются, итоговая стоимость заказа пересчитывается.",
+        "required": [
+          "quantity"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "quantity": {
+            "type": "number",
+            "format": "double",
+            "exclusiveMinimum": true,
+            "minimum": 0,
+            "description": "Новое количество единиц изделия (numeric(10,3), > 0)",
+            "example": 10
+          }
+        }
+      },
+      "CustomerBase": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Имя или название заказчика (организации)",
+            "example": "ООО Крафт Бар"
+          },
+          "contact": {
+            "type": "string",
+            "description": "Контактная информация (телефон, email)",
+            "example": "+7 (999) 123-45-67"
+          }
+        }
+      },
+      "Customer": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CustomerBase"
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "example": 1
+              }
+            }
+          }
+        ]
+      },
+      "CustomerCreate": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CustomerBase"
+          },
+          {
+            "type": "object",
+            "required": [
+              "name"
+            ]
+          }
+        ]
+      },
+      "CustomerUpdate": {
+        "type": "object",
+        "description": "Обновляет переданные поля покупателя. Обновление id не допускается.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "example": "ООО Новый Бар"
+          },
+          "contact": {
+            "type": "string",
+            "nullable": true,
+            "example": "order@newbar.ru"
+          }
+        }
       },
       "MaterialBase": {
         "type": "object",
@@ -3307,19 +5013,14 @@
       "MaterialNorm": {
         "type": "object",
         "required": [
-          "material_id",
-          "name",
+          "material",
           "total_amount",
+          "total_cost",
           "base"
         ],
         "properties": {
-          "material_id": {
-            "type": "integer",
-            "example": 5
-          },
-          "name": {
-            "type": "string",
-            "example": "Хмель"
+          "material": {
+            "$ref": "#/components/schemas/ProductShort"
           },
           "total_amount": {
             "type": "number",
@@ -3327,36 +5028,30 @@
             "example": 37.5,
             "description": "Сколько всего материала требуется для изготовления изделия"
           },
+          "total_cost": {
+            "type": "number",
+            "format": "double",
+            "example": 3750.0,
+            "description": "Стоимость материала по норме расхода (total_amount * material.price)"
+          },
           "base": {
             "type": "boolean",
             "example": false,
             "description": "Значение base первого вхождения материала при обходе состава. Норма включает расход по всем его вхождениям."
           }
-        },
-        "example": {
-          "material_id": 5,
-          "name": "Хмель",
-          "total_amount": 37.5,
-          "base": false
         }
       },
       "MaterialTreeNode": {
         "type": "object",
         "required": [
-          "material_id",
-          "name",
+          "material",
           "material_amount",
           "materials",
           "base"
         ],
         "properties": {
-          "material_id": {
-            "type": "integer",
-            "example": 5
-          },
-          "name": {
-            "type": "string",
-            "example": "Сусло"
+          "material": {
+            "$ref": "#/components/schemas/ProductShort"
           },
           "material_amount": {
             "type": "number",
@@ -3377,28 +5072,36 @@
             "example": false,
             "description": "Флаг Base материала."
           }
-        },
-        "example": {
-          "material_id": 5,
-          "name": "Сусло",
-          "material_amount": 12.5,
-          "materials": [
-            {
-              "material_id": 7,
-              "name": "Солод",
-              "material_amount": 2,
-              "materials": [],
-              "base": false
-            }
-          ],
-          "base": true
+        }
+      },
+      "MaterialUsage": {
+        "type": "object",
+        "required": [
+          "product",
+          "material_amount",
+          "base"
+        ],
+        "properties": {
+          "product": {
+            "$ref": "#/components/schemas/ProductShort"
+          },
+          "material_amount": {
+            "type": "number",
+            "format": "double",
+            "example": 12.5,
+            "description": "Количество материала, входящее в изделие"
+          },
+          "base": {
+            "type": "boolean",
+            "example": false
+          }
         }
       },
       "HistoryRecord": {
         "type": "object",
         "required": [
           "id",
-          "product_id",
+          "product",
           "changes",
           "created_at"
         ],
@@ -3407,9 +5110,21 @@
             "type": "integer",
             "example": 1
           },
-          "product_id": {
-            "type": "integer",
-            "example": 1
+          "product": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "example": 1
+              },
+              "name": {
+                "type": "string",
+                "example": "Балтика 0"
+              }
+            }
           },
           "changes": {
             "type": "string",
@@ -3453,6 +5168,14 @@
           },
           "position": {
             "type": "integer"
+          },
+          "price": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "default": 0,
+            "description": "Стоимость данного значения перечисления",
+            "example": 50.0
           }
         }
       },
@@ -3468,7 +5191,8 @@
               "enum_type",
               "parameter_id",
               "value",
-              "position"
+              "position",
+              "price"
             ],
             "properties": {
               "id": {
@@ -3483,6 +5207,75 @@
             }
           }
         ]
+      },
+      "EnumValueRead": {
+        "type": "object",
+        "required": [
+          "id",
+          "parameter",
+          "value",
+          "position",
+          "price"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "parameter": {
+            "type": "object",
+            "required": [
+              "id",
+              "field_name",
+              "enum_type"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "example": 2
+              },
+              "field_name": {
+                "type": "string",
+                "example": "filtration_type"
+              },
+              "unit": {
+                "type": "string",
+                "example": ""
+              },
+              "enum_type": {
+                "type": "string",
+                "enum": [
+                  "string",
+                  "int",
+                  "float"
+                ],
+                "example": "string"
+              }
+            }
+          },
+          "value": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "example": "Фильтрованное"
+          },
+          "position": {
+            "type": "integer",
+            "example": 1
+          },
+          "price": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "description": "Стоимость данного значения перечисления",
+            "example": 50.0
+          }
+        }
       },
       "EnumValueCreate": {
         "allOf": [
@@ -3645,8 +5438,8 @@
         "required": [
           "id",
           "name",
-          "operation_class_id",
-          "profession_id",
+          "operation_class",
+          "profession",
           "equipment",
           "materials",
           "parameters"
@@ -3667,23 +5460,40 @@
             "description": "Описание технологической операции",
             "example": "Варка охмеленного сусла при температуре 100°C"
           },
-          "operation_class_id": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "description": "ID класса технологической операции",
-            "example": 3
+          "operation_class": {
+            "$ref": "#/components/schemas/ClassShort"
           },
-          "profession_id": {
-            "type": "integer",
-            "description": "Идентификатор профессии работника, имеющего права для выполнения операции",
-            "example": 1
+          "profession": {
+            "$ref": "#/components/schemas/Profession"
           },
           "equipment": {
             "$ref": "#/components/schemas/EquipmentShort"
           },
           "materials": {
-            "$ref": "#/components/schemas/OperationMaterial"
+            "type": "object",
+            "required": [
+              "input_material",
+              "output_product",
+              "material_amount",
+              "base"
+            ],
+            "properties": {
+              "input_material": {
+                "$ref": "#/components/schemas/ProductShort"
+              },
+              "output_product": {
+                "$ref": "#/components/schemas/ProductShort"
+              },
+              "material_amount": {
+                "type": "number",
+                "format": "double",
+                "description": "Количество материала на одно изделие"
+              },
+              "base": {
+                "type": "boolean",
+                "description": "Флаг базового материала"
+              }
+            }
           },
           "step_number": {
             "type": "integer",
@@ -3699,7 +5509,7 @@
           },
           "parameters": {
             "type": "object",
-            "description": "Значения параметров по field_name из класса операции. Значение перечисления должно принадлежать параметру. Числовое значение должно входить в диапазон параметра и помещаться в NUMERIC(8, 3).",
+            "description": "Значения параметров по field_name из класса операции.",
             "additionalProperties": {
               "oneOf": [
                 {
@@ -3709,87 +5519,12 @@
                   "type": "number"
                 }
               ]
-            },
-            "example": {
-              "duration_minutes": 90,
-              "temperature_celsius": 100
             }
-          }
-        },
-        "example": {
-          "id": 1,
-          "name": "Варка сусла",
-          "description": "Варка охмеленного сусла при температуре 100°C",
-          "operation_class_id": 3,
-          "profession_id": 1,
-          "step_number": 1,
-          "equipment": {
-            "name": "Сусловарочный котел ВК-500",
-            "work_center": "Холодный цех"
-          },
-          "materials": {
-            "material_id": 1,
-            "product_id": 2
-          },
-          "labor_cost": 2.5,
-          "parameters": {
-            "duration_minutes": 90,
-            "temperature_celsius": 100
           }
         }
       },
       "OperationRead": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/Operation"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "materials": {
-                "type": "object",
-                "required": [
-                  "material_amount",
-                  "base"
-                ],
-                "properties": {
-                  "material_amount": {
-                    "type": "number",
-                    "format": "double",
-                    "description": "Количество материала на одно изделие"
-                  },
-                  "base": {
-                    "type": "boolean",
-                    "description": "Флаг базового материала"
-                  }
-                }
-              }
-            }
-          }
-        ],
-        "example": {
-          "id": 1,
-          "name": "Варка сусла",
-          "description": "Варка охмеленного сусла при температуре 100°C",
-          "operation_class_id": 3,
-          "profession_id": 1,
-          "step_number": 1,
-          "equipment": {
-            "name": "Сусловарочный котел ВК-500",
-            "work_center": "Холодный цех"
-          },
-          "materials": {
-            "material_id": 1,
-            "product_id": 2,
-            "material_amount": 100,
-            "base": false
-          },
-          "labor_cost": 2.5,
-          "parameters": {
-            "duration_minutes": 90,
-            "temperature_celsius": 100
-          }
-        }
+        "$ref": "#/components/schemas/Operation"
       },
       "OperationUpdate": {
         "type": "object",
@@ -4028,7 +5763,10 @@
         "type": "object",
         "required": [
           "id",
-          "name"
+          "name",
+          "price",
+          "is_purchased",
+          "is_final_product"
         ],
         "properties": {
           "id": {
@@ -4041,10 +5779,22 @@
             "description": "Название продукта",
             "example": "Солодовое сусло"
           },
-          "is_final_product": {
-            "type": "boolean",
-            "description": "Флаг конечного готового продукта",
-            "example": false
+          "kind": {
+            "$ref": "#/components/schemas/ProductKind"
+          },
+          "template_id": {
+            "type": "integer",
+            "minimum": 1,
+            "nullable": true,
+            "description": "Необязательный идентификатор шаблона изделия"
+          },
+          "class": {
+            "$ref": "#/components/schemas/ClassShort"
+          },
+          "units": {
+            "type": "string",
+            "description": "Единица измерения",
+            "example": "L"
           },
           "price": {
             "type": "number",
@@ -4054,36 +5804,77 @@
             "multipleOf": 0.01,
             "description": "Цена изделия",
             "example": 100.5
+          },
+          "is_purchased": {
+            "type": "boolean",
+            "description": "Флаг покупного изделия",
+            "example": false
+          },
+          "is_final_product": {
+            "type": "boolean",
+            "description": "Флаг конечного готового продукта",
+            "example": false
           }
         },
         "example": {
           "id": 1,
           "name": "Солодовое сусло",
-          "is_final_product": false,
-          "price": 100
+          "kind": "simple",
+          "class": {
+            "id": 4,
+            "name": "Полуфабрикаты",
+            "parent_id": 2
+          },
+          "units": "L",
+          "price": 100,
+          "is_purchased": false,
+          "is_final_product": false
         }
       },
       "ProductTechCard": {
         "type": "object",
         "required": [
-          "product_id",
+          "product",
           "total_cost",
+          "cost_breakdown",
           "operations",
           "material_norms"
         ],
         "properties": {
-          "product_id": {
-            "type": "integer",
-            "description": "ID целевого продукта",
-            "example": 1
-          },
           "product": {
             "$ref": "#/components/schemas/ProductShort"
           },
           "total_cost": {
             "type": "number",
-            "description": "Сумма стоимости покупных материалов (is_purchased = true) по нормам расхода и стоимости труда по всем операциям на запрошенное количество изделий. Трудозатраты каждой операции умножаются на требуемое количество её выходного изделия с учётом всех путей в составе. Часовая ставка равна нижней границе числового параметра hour_salary класса профессии.",
+            "description": "Сумма стоимости покупных материалов, труда и параметров на запрошенное количество изделий.",
             "example": 3410
+          },
+          "cost_breakdown": {
+            "type": "object",
+            "required": [
+              "materials_cost",
+              "labor_cost",
+              "parameters_cost",
+              "total_cost"
+            ],
+            "properties": {
+              "materials_cost": {
+                "type": "number",
+                "description": "Суммарная стоимость покупных материалов"
+              },
+              "labor_cost": {
+                "type": "number",
+                "description": "Суммарная стоимость трудозатрат по всем операциям"
+              },
+              "parameters_cost": {
+                "type": "number",
+                "description": "Стоимость сохранённых параметров запрошенного изделия на указанное количество. Для числовых параметров значение умножается на price_per_unit, для перечислений берётся price сохранённого значения."
+              },
+              "total_cost": {
+                "type": "number",
+                "description": "Итоговая себестоимость производства"
+              }
+            }
           },
           "operations": {
             "type": "array",
@@ -4094,93 +5885,11 @@
           },
           "material_norms": {
             "type": "array",
-            "description": "Расход всех материалов на запрошенное количество изделий. На каждом уровне состава расход на единицу родителя умножается на требуемое количество родителя. Расход по всем вхождениям материала суммируется независимо от флага base.",
+            "description": "Расход всех материалов на запрошенное количество изделий.",
             "items": {
               "$ref": "#/components/schemas/MaterialNorm"
             }
           }
-        },
-        "example": {
-          "product_id": 1,
-          "product": {
-            "id": 1,
-            "name": "Балтика 0"
-          },
-          "total_cost": 3410.0,
-          "operations": [
-            {
-              "id": 1,
-              "name": "Затирание солода",
-              "description": "Затирание дробленого солода с водой при контролируемых температурных паузах",
-              "operation_class_id": 3,
-              "profession_id": 1,
-              "step_number": 1,
-              "equipment": {
-                "name": "Заторно-сусловарочный аппарат",
-                "work_center": "Варочный цех"
-              },
-              "materials": {
-                "material_id": 10,
-                "product_id": 11,
-                "material_amount": 50,
-                "base": false
-              },
-              "labor_cost": 3.0,
-              "parameters": {
-                "duration_minutes": 120,
-                "temperature_celsius": 65
-              }
-            },
-            {
-              "id": 2,
-              "name": "Варка сусла с охмелением",
-              "description": "Варка охмеленного сусла при температуре 100°C",
-              "operation_class_id": 3,
-              "profession_id": 1,
-              "step_number": 2,
-              "equipment": {
-                "name": "Сусловарочный котел ВК-500",
-                "work_center": "Варочный цех"
-              },
-              "materials": {
-                "material_id": 11,
-                "product_id": 1,
-                "material_amount": 100,
-                "base": false
-              },
-              "labor_cost": 5.5,
-              "parameters": {
-                "duration_minutes": 90,
-                "temperature_celsius": 100
-              }
-            }
-          ],
-          "material_norms": [
-            {
-              "material_id": 5,
-              "name": "Солод светлый ячменный",
-              "total_amount": 50.0,
-              "base": true
-            },
-            {
-              "material_id": 6,
-              "name": "Хмель гранулированный",
-              "total_amount": 1.2,
-              "base": true
-            },
-            {
-              "material_id": 10,
-              "name": "Дроблёный солод",
-              "total_amount": 5000,
-              "base": false
-            },
-            {
-              "material_id": 11,
-              "name": "Сусло",
-              "total_amount": 100,
-              "base": false
-            }
-          ]
         }
       },
       "EnumParameterBase": {
@@ -4275,6 +5984,20 @@
       }
     },
     "responses": {
+      "401_unauthorized": {
+        "description": "Токен доступа отсутствует или недействителен.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            },
+            "example": {
+              "error": "UNAUTHORIZED",
+              "message": "missing token"
+            }
+          }
+        }
+      },
       "403_unauthorized": {
         "description": "Unauthorized",
         "content": {
@@ -4285,6 +6008,20 @@
             "example": {
               "error": "Unauthorized",
               "message": "Unauthorized"
+            }
+          }
+        }
+      },
+      "501_not_implemented": {
+        "description": "Для операции ещё не подключена необходимая реализация.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            },
+            "example": {
+              "error": "NOT_IMPLEMENTED",
+              "message": "Not implemented yet"
             }
           }
         }
@@ -4345,6 +6082,20 @@
           }
         }
       },
+      "422_constraint_expression": {
+        "description": "Ошибка в выражении правила. Поле message содержит путь к выражению в запросе.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            },
+            "example": {
+              "error": "VALIDATION_ERROR",
+              "message": "constraints.hop_compatibility.assert: expected boolean expression, got number"
+            }
+          }
+        }
+      },
       "422_validation_error": {
         "description": "Validation error",
         "content": {
@@ -4368,6 +6119,16 @@
         "schema": {
           "type": "integer"
         }
+      },
+      "itemId": {
+        "name": "item_id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "description": "Идентификатор позиции заказа"
       },
       "Offset": {
         "name": "offset",

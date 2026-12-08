@@ -6,6 +6,7 @@ import "net/http"
 type APIError struct {
 	ErrorCode string `json:"error"`
 	Message   string `json:"message"`
+	RuleCode  string `json:"rule_code,omitempty"`
 }
 
 type AppError struct {
@@ -35,6 +36,13 @@ func Validation(message string, err error) *AppError {
 	return newAppError(CodeValidation, message, http.StatusUnprocessableEntity, err)
 }
 
+// ConstraintViolation возвращает ошибку проверки конкретного правила шаблона.
+func ConstraintViolation(ruleCode, message string) *AppError {
+	err := Validation(message, nil)
+	err.APIErr.RuleCode = ruleCode
+	return err
+}
+
 func Conflict(message string, err error) *AppError {
 	return newAppError(CodeConflict, message, http.StatusConflict, err)
 }
@@ -45,6 +53,11 @@ func Internal(err error) *AppError {
 
 func BadRequest(message string, err error) *AppError {
 	return newAppError(CodeBadRequest, message, http.StatusBadRequest, err)
+}
+
+// NotImplemented возвращает ответ для операции с ещё не подключённой зависимостью.
+func NotImplemented() *AppError {
+	return newAppError(CodeNotImplemented, "Not implemented yet", http.StatusNotImplemented, nil)
 }
 
 func (e *AppError) Error() string {

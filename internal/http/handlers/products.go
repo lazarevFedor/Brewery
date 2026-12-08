@@ -4,6 +4,7 @@ import (
 	"Brewery/internal/apperrors"
 	"Brewery/internal/entities"
 	"context"
+	"encoding/json"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -13,9 +14,11 @@ import (
 // ProductService определяет бизнес-логику работы с изделиями, которая нужна HTTP-слою.
 type ProductService interface {
 	CreateProduct(ctx context.Context, product entities.Product) (*entities.Product, error)
+	CreateProductWithConstraints(ctx context.Context, product entities.Product, rules map[string]entities.ConstraintInput) (*entities.Product, error)
 	GetProducts(ctx context.Context, limit, offset int32) ([]entities.Product, error)
 	GetProductByID(ctx context.Context, id int64) (*entities.Product, error)
 	UpdateProduct(ctx context.Context, id int64, updates map[string]any) (*entities.Product, error)
+	UpdateProductWithConstraints(ctx context.Context, id int64, updates map[string]any, rules map[string]*entities.ConstraintInput) (*entities.Product, error)
 	DeleteProduct(ctx context.Context, id int64) error
 	GetProductsByClass(ctx context.Context, classID int64, limit, offset int32) ([]entities.Product, error)
 	GetFilteredProducts(ctx context.Context, filters []entities.FilterParameter, classID *uint, limit, offset int32) ([]entities.Product, error)
@@ -51,17 +54,19 @@ type ProductHandlers interface {
 
 // productResponse - представление изделия в API (схема Product в swagger).
 type productResponse struct {
-	ID             int64          `json:"id"`
-	Name           string         `json:"name"`
-	Class          classBase      `json:"class"`
-	ClassID        int64          `json:"class_id"`
-	BaseID         *int64         `json:"base_id"`
-	Price          float64        `json:"price"`
-	IsPurchased    bool           `json:"is_purchased"`
-	IsFinalProduct bool           `json:"is_final_product"`
-	Parameters     map[string]any `json:"parameters"`
-	Amount         float32        `json:"amount,omitempty"`
-	Units          string         `json:"units,omitempty"`
+	ID                     int64                                         `json:"id"`
+	Name                   string                                        `json:"name"`
+	Kind                   entities.ProductKind                          `json:"kind"`
+	TemplateID             *int64                                        `json:"template_id,omitempty"`
+	Class                  classShortResponse                            `json:"class"`
+	BaseProduct            *productShortResponse                         `json:"base_product"`
+	Price                  float64                                       `json:"price"`
+	IsPurchased            bool                                          `json:"is_purchased"`
+	IsFinalProduct         bool                                          `json:"is_final_product"`
+	Parameters             map[string]any                                `json:"parameters"`
+	ConfigurableParameters map[string]entities.ConfigurableParameterSpec `json:"configurable_parameters"`
+	Amount                 float32                                       `json:"amount,omitempty"`
+	Units                  string                                        `json:"units,omitempty"`
 }
 
 // classBase - краткое представление класса изделия (схема ClassBase в swagger).
@@ -71,27 +76,39 @@ type classBase struct {
 
 // productCreateRequest - тело запроса на создание изделия (схема ProductCreate в swagger).
 type productCreateRequest struct {
-	Name           string         `json:"name"`
-	Class          *classBase     `json:"class"`
-	ClassID        int64          `json:"class_id"`
-	BaseID         *int64         `json:"base_id"`
-	Price          *float64       `json:"price"`
-	IsPurchased    bool           `json:"is_purchased"`
-	IsFinalProduct bool           `json:"is_final_product"`
-	Parameters     map[string]any `json:"parameters"`
-	Amount         float32        `json:"amount"`
-	Units          string         `json:"units"`
+	Name                   string                                        `json:"name"`
+	Kind                   entities.ProductKind                          `json:"kind"`
+	TemplateID             *int64                                        `json:"template_id"`
+	Class                  *classBase                                    `json:"class"`
+	ClassID                int64                                         `json:"class_id"`
+	BaseID                 *int64                                        `json:"base_id"`
+	Price                  *float64                                      `json:"price"`
+	IsPurchased            bool                                          `json:"is_purchased"`
+	IsFinalProduct         bool                                          `json:"is_final_product"`
+	Parameters             map[string]any                                `json:"parameters"`
+	ConfigurableParameters map[string]entities.ConfigurableParameterSpec `json:"configurable_parameters"`
+	Constraints            json.RawMessage                               `json:"constraints"`
+	Amount                 float32                                       `json:"amount"`
+	Units                  string                                        `json:"units"`
 }
 
 func (r productCreateRequest) toEntity() entities.Product {
+	kind := r.Kind
+	if kind == "" {
+		kind = entities.ProductKindSimple
+	}
+
 	product := entities.Product{
-		Name:           r.Name,
-		ProdClass:      entities.Class{ID: r.ClassID},
-		IsPurchased:    r.IsPurchased,
-		IsFinalProduct: r.IsFinalProduct,
-		Parameters:     r.Parameters,
-		Amount:         r.Amount,
-		Unit:           r.Units,
+		Name:                   r.Name,
+		Kind:                   kind,
+		TemplateID:             r.TemplateID,
+		ProdClass:              entities.Class{ID: r.ClassID},
+		IsPurchased:            r.IsPurchased,
+		IsFinalProduct:         r.IsFinalProduct,
+		Parameters:             r.Parameters,
+		ConfigurableParameters: r.ConfigurableParameters,
+		Amount:                 r.Amount,
+		Unit:                   r.Units,
 	}
 
 	if r.Class != nil {
@@ -110,26 +127,38 @@ func (r productCreateRequest) toEntity() entities.Product {
 }
 
 func newProductResponse(p entities.Product) productResponse {
+	kind := p.Kind
+	if kind == "" {
+		kind = entities.ProductKindSimple
+	}
+
 	resp := productResponse{
-		ID:             p.ID,
-		Name:           p.Name,
-		Class:          classBase{Name: p.ProdClass.Name},
-		ClassID:        p.ProdClass.ID,
-		Price:          p.Price,
-		IsPurchased:    p.IsPurchased,
-		IsFinalProduct: p.IsFinalProduct,
-		Parameters:     p.Parameters,
-		Amount:         p.Amount,
-		Units:          p.Unit,
+		ID:                     p.ID,
+		Name:                   p.Name,
+		Kind:                   kind,
+		TemplateID:             p.TemplateID,
+		Class:                  newClassShortFromClass(p.ProdClass),
+		Price:                  p.Price,
+		IsPurchased:            p.IsPurchased,
+		IsFinalProduct:         p.IsFinalProduct,
+		Parameters:             p.Parameters,
+		ConfigurableParameters: p.ConfigurableParameters,
+		Amount:                 p.Amount,
+		Units:                  p.Unit,
 	}
 
 	if resp.Parameters == nil {
 		resp.Parameters = make(map[string]any)
 	}
+	if resp.ConfigurableParameters == nil {
+		resp.ConfigurableParameters = make(map[string]entities.ConfigurableParameterSpec)
+	}
 
-	if p.BaseID != 0 {
-		baseID := p.BaseID
-		resp.BaseID = &baseID
+	if p.BaseProduct != nil {
+		base := newProductShortResponse(*p.BaseProduct)
+		resp.BaseProduct = &base
+	} else if p.BaseID != 0 {
+		resp.BaseProduct = &productShortResponse{ID: p.BaseID}
 	}
 
 	return resp
@@ -145,7 +174,7 @@ func newProductsResponse(products []entities.Product) []productResponse {
 }
 
 // productUpdateIntFields - поля PATCH-запроса, которые приходят из JSON как float64, а сервис ждет целое.
-var productUpdateIntFields = []string{"class_id", "base_id"}
+var productUpdateIntFields = []string{"class_id", "base_id", "template_id"}
 
 // productHandlers реализует ProductHandlers.
 type productHandlers struct {
@@ -187,12 +216,47 @@ func (h *productHandlers) CreateProduct(c *gin.Context) {
 	}
 
 	var req productCreateRequest
-	if !bindJSON(c, &req) {
+	if !bindJSONUseNumber(c, &req) {
 		return
 	}
 
 	if req.Name == "" {
 		writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "Product name is required")
+		return
+	}
+
+	if req.Kind != "" {
+		if req.Kind == entities.ProductKindVariant {
+			writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "Variant products cannot be created directly; pass a template and parameters to POST /orders/{id}/items")
+			return
+		}
+		if req.Kind != entities.ProductKindSimple && req.Kind != entities.ProductKindTemplate {
+			writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "Product kind must be simple or template")
+			return
+		}
+	}
+
+	effectiveKind := req.Kind
+	if effectiveKind == "" {
+		effectiveKind = entities.ProductKindSimple
+	}
+	if effectiveKind != entities.ProductKindTemplate && len(req.ConfigurableParameters) > 0 {
+		writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "configurable_parameters are only allowed for template products")
+		return
+	}
+	if req.Constraints != nil && effectiveKind != entities.ProductKindTemplate {
+		writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "constraints are only allowed for template products")
+		return
+	}
+	for field := range req.ConfigurableParameters {
+		if _, exists := req.Parameters[field]; exists {
+			writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "parameter "+field+" cannot be in both parameters and configurable_parameters")
+			return
+		}
+	}
+
+	if req.TemplateID != nil && *req.TemplateID <= 0 {
+		writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "template_id must be positive")
 		return
 	}
 
@@ -206,9 +270,29 @@ func (h *productHandlers) CreateProduct(c *gin.Context) {
 		return
 	}
 
-	created, err := h.uc.CreateProduct(c.Request.Context(), req.toEntity())
+	ctx := c.Request.Context()
+	var created *entities.Product
+	var err error
+	if req.Constraints == nil {
+		created, err = h.uc.CreateProduct(ctx, req.toEntity())
+	} else {
+		rules, parseErr := decodeConstraintMap(req.Constraints, false)
+		if parseErr != nil {
+			handleError(c, log, "invalid product constraints", parseErr)
+			return
+		}
+		input := make(map[string]entities.ConstraintInput, len(rules))
+		for code, rule := range rules {
+			input[code] = *rule
+		}
+		created, err = h.uc.CreateProductWithConstraints(ctx, req.toEntity(), input)
+	}
 	if err != nil {
 		handleError(c, log, "failed to create product", err)
+		return
+	}
+	if created == nil {
+		writeError(c, http.StatusInternalServerError, apperrors.CodeInternalError, "Unexpected error occurred")
 		return
 	}
 
@@ -256,29 +340,43 @@ func (h *productHandlers) UpdateProduct(c *gin.Context) {
 		return
 	}
 
-	updates, ok := bindUpdates(c)
+	updates, ok := bindUpdatesPreservingNumbers(c, "parameters")
 	if !ok {
 		return
 	}
 
-	for _, field := range productUpdateIntFields {
-		raw, exists := updates[field]
-		if !exists || (field == "base_id" && raw == nil) {
-			continue
-		}
-
-		num, isNum := raw.(float64)
-		if !isNum || num != float64(int64(num)) {
-			writeError(c, http.StatusBadRequest, apperrors.CodeValidation, field+" must be an integer")
-			return
-		}
-
-		updates[field] = int64(num)
+	if msg := validateProductPatchUpdates(updates); msg != "" {
+		writeError(c, http.StatusBadRequest, apperrors.CodeValidation, msg)
+		return
 	}
 
-	updated, err := h.uc.UpdateProduct(c.Request.Context(), id, updates)
+	var updated *entities.Product
+	if rawRules, provided := updates["constraints"]; provided {
+		if kind, present := updates["kind"]; present && kind != string(entities.ProductKindTemplate) {
+			writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "constraints are only allowed for template products")
+			return
+		}
+		raw, encodeErr := json.Marshal(rawRules)
+		if encodeErr != nil {
+			handleError(c, log, "failed to encode product constraints", apperrors.Internal(encodeErr))
+			return
+		}
+		rules, parseErr := decodeConstraintMap(raw, true)
+		if parseErr != nil {
+			handleError(c, log, "invalid product constraints", parseErr)
+			return
+		}
+		delete(updates, "constraints")
+		updated, err = h.uc.UpdateProductWithConstraints(c.Request.Context(), id, updates, rules)
+	} else {
+		updated, err = h.uc.UpdateProduct(c.Request.Context(), id, updates)
+	}
 	if err != nil {
 		handleError(c, log, "failed to update product", err)
+		return
+	}
+	if updated == nil {
+		writeError(c, http.StatusInternalServerError, apperrors.CodeInternalError, "Unexpected error occurred")
 		return
 	}
 
@@ -394,4 +492,72 @@ func (h *productHandlers) search(c *gin.Context, filters []entities.FilterParame
 	}
 
 	c.JSON(http.StatusOK, newProductsResponse(products))
+}
+
+func validateProductPatchUpdates(updates map[string]any) string {
+	if _, hasID := updates["id"]; hasID {
+		return "id cannot be updated"
+	}
+
+	var updatedKind entities.ProductKind
+	if rawKind, hasKind := updates["kind"]; hasKind {
+		kindStr, isStr := rawKind.(string)
+		if !isStr || !entities.ProductKind(kindStr).Valid() {
+			return "kind must be one of: simple, template, variant"
+		}
+		updatedKind = entities.ProductKind(kindStr)
+	}
+
+	for _, field := range productUpdateIntFields {
+		raw, exists := updates[field]
+		if !exists || ((field == "base_id" || field == "template_id") && raw == nil) {
+			continue
+		}
+		num, isNum := raw.(float64)
+		if !isNum || num != float64(int64(num)) {
+			return field + " must be an integer"
+		}
+		if field == "template_id" && num <= 0 {
+			return "template_id must be positive"
+		}
+		updates[field] = int64(num)
+	}
+
+	rawConf, hasConf := updates["configurable_parameters"]
+	if !hasConf {
+		return ""
+	}
+	confMap, isMap := rawConf.(map[string]any)
+	if !isMap {
+		return "configurable_parameters must be an object"
+	}
+
+	paramsMap, _ := updates["parameters"].(map[string]any)
+	hasNonNilConf := false
+	for field, rawSpec := range confMap {
+		if rawSpec == nil {
+			continue
+		}
+		hasNonNilConf = true
+		specMap, isSpecMap := rawSpec.(map[string]any)
+		if !isSpecMap {
+			return "configurable_parameters." + field + " must be an object or null"
+		}
+		rawReq, hasReq := specMap["required"]
+		if !hasReq {
+			return "configurable_parameters." + field + ".required is required"
+		}
+		if _, isBool := rawReq.(bool); !isBool {
+			return "configurable_parameters." + field + ".required must be a boolean"
+		}
+		if paramsMap != nil && paramsMap[field] != nil {
+			return "parameter " + field + " cannot be in both parameters and configurable_parameters"
+		}
+	}
+
+	if hasNonNilConf && updatedKind != "" && updatedKind != entities.ProductKindTemplate {
+		return "configurable_parameters are only allowed for template products"
+	}
+
+	return ""
 }

@@ -69,6 +69,39 @@ type classHandlers struct {
 	uc ClassService
 }
 
+// classResponse - представление класса изделия в ответах API.
+type classResponse struct {
+	ID              int64                     `json:"id"`
+	Name            string                    `json:"name"`
+	Parent          *classShortResponse       `json:"parent"`
+	RangeParameters []entities.RangeParameter `json:"range_parameters"`
+	EnumParameters  []enumParameter           `json:"enum_parameters"`
+}
+
+func newClassResponse(c entities.Class) classResponse {
+	resp := classResponse{
+		ID:              c.ID,
+		Name:            c.Name,
+		RangeParameters: nonNil(c.RangeParameters),
+		EnumParameters:  enumParametersFromEntities(c.EnumParameters),
+	}
+	if c.Parent != nil {
+		parent := newClassShortResponse(*c.Parent)
+		resp.Parent = &parent
+	} else if c.ParentID != nil {
+		resp.Parent = &classShortResponse{ID: *c.ParentID}
+	}
+	return resp
+}
+
+func newClassesResponse(items []entities.Class) []classResponse {
+	resp := make([]classResponse, 0, len(items))
+	for _, c := range items {
+		resp = append(resp, newClassResponse(c))
+	}
+	return resp
+}
+
 // NewClassHandlers создает обработчики классов изделий.
 func NewClassHandlers(uc ClassService) ClassHandlers {
 	return &classHandlers{uc: uc}
@@ -98,7 +131,7 @@ func (h *classHandlers) CreateClass(c *gin.Context) {
 	}
 
 	log.Info(c.Request.Context(), "action=create resource=class status=success", zap.Int64("id", created.ID))
-	c.JSON(http.StatusCreated, created)
+	c.JSON(http.StatusCreated, newClassResponse(*created))
 }
 
 // GetClass обрабатывает GET /classes/{id}.
@@ -125,7 +158,7 @@ func (h *classHandlers) GetClass(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, class)
+	c.JSON(http.StatusOK, newClassResponse(*class))
 }
 
 // UpdateClass обрабатывает PATCH /classes/{id}.
@@ -162,7 +195,7 @@ func (h *classHandlers) UpdateClass(c *gin.Context) {
 	}
 
 	log.Info(c.Request.Context(), "action=update resource=class status=success", zap.Int64("id", id))
-	c.JSON(http.StatusOK, updated)
+	c.JSON(http.StatusOK, newClassResponse(*updated))
 }
 
 // DeleteClass обрабатывает DELETE /classes/{id}.
@@ -200,7 +233,7 @@ func (h *classHandlers) ListClasses(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, nonNil(classes))
+	c.JSON(http.StatusOK, newClassesResponse(classes))
 }
 
 // GetClassParent обрабатывает GET /classes/parent/{id}.
@@ -228,7 +261,7 @@ func (h *classHandlers) GetClassParent(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, parent)
+	c.JSON(http.StatusOK, newClassResponse(*parent))
 }
 
 // ListClassChildren обрабатывает GET /classes/children/{id}.
@@ -250,7 +283,7 @@ func (h *classHandlers) ListClassChildren(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, nonNil(children))
+	c.JSON(http.StatusOK, newClassesResponse(children))
 }
 
 // nonNil возвращает пустой срез вместо nil, чтобы в JSON был [] а не null.

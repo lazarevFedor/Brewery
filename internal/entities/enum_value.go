@@ -2,9 +2,11 @@
 package entities
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
+	"math/big"
 	"strconv"
 )
 
@@ -24,17 +26,23 @@ func (t EnumType) Valid() bool {
 type ParameterValueRow struct {
 	ID          int
 	EnumClassID int
+	FieldName   string
+	Unit        string
 	ValueRaw    string
 	ValueType   EnumType
 	Position    int
+	Price       float64
 }
 
 type EnumValue struct {
 	ID          int      `json:"id,omitempty" info:"ID значения перечисления"`
 	EnumClassID int      `json:"class_id,omitempty" info:"ID класса перечисления"`
+	FieldName   string   `json:"field_name,omitempty"`
+	Unit        string   `json:"unit,omitempty"`
 	Value       any      `json:"value,omitempty" info:"Значение перечисления"`
 	ValueType   EnumType `json:"enum_type,omitempty" info:"Тип класса перечисления"`
 	Position    int      `json:"position,omitempty" info:"Позиция значения в перечислении"`
+	Price       float64  `json:"price" info:"Стоимость значения перечисления"`
 }
 
 //easyjson:json
@@ -56,6 +64,7 @@ func (e *EnumValue) ToRow() (*ParameterValueRow, error) {
 		ValueRaw:    valueStr,
 		ValueType:   e.ValueType,
 		Position:    e.Position,
+		Price:       e.Price,
 	}, nil
 }
 
@@ -72,9 +81,12 @@ func (e *ParameterValueRow) FromRow() (*EnumValue, error) {
 	return &EnumValue{
 		ID:          e.ID,
 		EnumClassID: e.EnumClassID,
+		FieldName:   e.FieldName,
+		Unit:        e.Unit,
 		Value:       value,
 		ValueType:   e.ValueType,
 		Position:    e.Position,
+		Price:       e.Price,
 	}, nil
 }
 
@@ -89,6 +101,15 @@ func enumValueToRaw(valueType EnumType, value any) (string, error) {
 		return str, nil
 	case EnumValueTypeInt:
 		switch v := value.(type) {
+		case json.Number:
+			if integer, err := v.Int64(); err == nil {
+				return strconv.FormatInt(integer, 10), nil
+			}
+			exact, ok := new(big.Rat).SetString(v.String())
+			if !ok || !exact.IsInt() || !exact.Num().IsInt64() {
+				return "", fmt.Errorf("invalid enum value type %s: expected an integer in int64 range", valueType)
+			}
+			return exact.Num().String(), nil
 		case int:
 			return strconv.Itoa(v), nil
 		case int8:
@@ -135,6 +156,12 @@ func enumValueToRaw(valueType EnumType, value any) (string, error) {
 		}
 	case EnumValueTypeFloat:
 		switch v := value.(type) {
+		case json.Number:
+			parsed, err := v.Float64()
+			if err != nil {
+				return "", fmt.Errorf("invalid enum value type %s: %w", valueType, err)
+			}
+			return formatEnumFloat(parsed, 64)
 		case float32:
 			return formatEnumFloat(float64(v), 32)
 		case float64:

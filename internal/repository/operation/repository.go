@@ -35,6 +35,52 @@ var operationColumns = []string{
 	"output_product_id",
 }
 
+// operationSelectColumns - столбцы операции с JOIN справочников и изделий.
+var operationSelectColumns = []string{
+	"o.id",
+	"o.name",
+	"o.description",
+	"o.operation_class_id",
+	"oc.name AS operation_class_name",
+	"oc.parent_id AS operation_class_parent_id",
+	"o.profession_id",
+	"prof.name AS profession_name",
+	"(SELECT rp.min_val::double precision FROM range_parameters rp WHERE rp.id = ANY(prof.numeric_parameter_ids) AND rp.field_name = 'hour_salary' LIMIT 1) AS profession_hour_salary",
+	"o.labor_cost",
+	"o.step_number",
+	"o.equipment_name",
+	"o.work_center_name",
+	"o.input_product_id",
+	"inp.name AS input_product_name",
+	"inp.units AS input_product_units",
+	"COALESCE(inp.price, 0)::double precision AS input_product_price",
+	"inp.is_purchased AS input_product_is_purchased",
+	"inp.is_final_product AS input_product_is_final_product",
+	"inp_c.id AS input_class_id",
+	"inp_c.name AS input_class_name",
+	"inp_c.parent_id AS input_class_parent_id",
+	"o.output_product_id",
+	"outp.name AS output_product_name",
+	"outp.units AS output_product_units",
+	"COALESCE(outp.price, 0)::double precision AS output_product_price",
+	"outp.is_purchased AS output_product_is_purchased",
+	"outp.is_final_product AS output_product_is_final_product",
+	"outp_c.id AS output_class_id",
+	"outp_c.name AS output_class_name",
+	"outp_c.parent_id AS output_class_parent_id",
+}
+
+func operationSelectBuilder() squirrel.SelectBuilder {
+	return psql.Select(operationSelectColumns...).
+		From(operationsTable + " o").
+		Join("classes oc ON oc.id = o.operation_class_id").
+		Join("classes prof ON prof.id = o.profession_id").
+		LeftJoin("products inp ON inp.id = o.input_product_id").
+		LeftJoin("classes inp_c ON inp_c.id = inp.class_id").
+		LeftJoin("products outp ON outp.id = o.output_product_id").
+		LeftJoin("classes outp_c ON outp_c.id = outp.class_id")
+}
+
 // updatableColumns - поля operations, которые можно менять через UpdateOperation.
 // Ключ - ключ в map обновлений, значение - функция приведения значения к типу столбца.
 var updatableColumns = map[string]func(any) (any, error){
@@ -86,6 +132,9 @@ func (repo *Repository) InsertOperation(ctx context.Context, op *entities.Operat
 	if validationErr := repository.ValidateParameterAssignments(ctx, qTx, op.ClassID, values); validationErr != nil {
 		return nil, validationErr
 	}
+	if err = lockOperationMaterial(ctx, tx, op.Materials.MaterialID, op.Materials.ProductID); err != nil {
+		return nil, err
+	}
 
 	sql, args, err := psql.Insert(operationsTable).
 		Columns(
@@ -131,14 +180,16 @@ func (repo *Repository) InsertOperation(ctx context.Context, op *entities.Operat
 	if err != nil {
 		return nil, err
 	}
+	result, err := getJoinedOperationByID(ctx, tx, id)
+	if err != nil {
+		return nil, err
+	}
+	result.Parameters = parameters[id]
 	if err = tx.Commit(ctx); err != nil {
 		return nil, fmt.Errorf("InsertOperation: commit: %w", err)
 	}
 
-	result := *op
-	result.ID = id
-	result.Parameters = parameters[id]
-	return &result, nil
+	return result, nil
 }
 
 // GetOperations возвращает операции с пагинацией.
@@ -152,14 +203,13 @@ func (repo *Repository) GetOperations(
 		return nil, errors.New("db pool is empty")
 	}
 
-	builder := psql.Select(operationColumns...).
-		From(operationsTable).
-		OrderBy("output_product_id", "step_number", "id")
+	builder := operationSelectBuilder().
+		OrderBy("o.output_product_id", "o.step_number", "o.id")
 	if materialID != nil {
-		builder = builder.Where(squirrel.Eq{"input_product_id": *materialID})
+		builder = builder.Where(squirrel.Eq{"o.input_product_id": *materialID})
 	}
 	if productID != nil {
-		builder = builder.Where(squirrel.Eq{"output_product_id": *productID})
+		builder = builder.Where(squirrel.Eq{"o.output_product_id": *productID})
 	}
 	if limit > 0 {
 		builder = builder.Limit(uint64(limit))
@@ -177,7 +227,7 @@ func (repo *Repository) GetOperationByID(ctx context.Context, id int64) (*entiti
 		return nil, errors.New("db pool is empty")
 	}
 
-	op, err := getOperationByID(ctx, repo.Pool, id, false)
+	op, err := getJoinedOperationByID(ctx, repo.Pool, id)
 	if err != nil {
 		return nil, err
 	}
@@ -186,6 +236,24 @@ func (repo *Repository) GetOperationByID(ctx context.Context, id int64) (*entiti
 		return nil, err
 	}
 	op.Parameters = parameters[id]
+	return op, nil
+}
+
+func getJoinedOperationByID(ctx context.Context, db queries.DBTX, id int64) (*entities.Operation, error) {
+	builder := operationSelectBuilder().
+		Where(squirrel.Eq{"o.id": id})
+	sql, args, err := builder.ToSql()
+	if err != nil {
+		return nil, fmt.Errorf("GetOperationByID: build query: %w", err)
+	}
+
+	op, err := scanJoinedOperation(db.QueryRow(ctx, sql, args...))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, apperrors.NotFound(fmt.Sprintf("Operation with id %d not found", id), err)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("GetOperationByID: %w", err)
+	}
 	return op, nil
 }
 
@@ -238,14 +306,21 @@ func (repo *Repository) UpdateOperation(ctx context.Context, id int64, updates m
 		return nil, apperrors.Conflict("operation class changed; reload and retry", nil)
 	}
 	inputID, outputID := op.Materials.MaterialID, op.Materials.ProductID
+	_, hasInputUpdate := fields["input_product_id"].(int64)
 	if updatedID, ok := fields["input_product_id"].(int64); ok {
 		inputID = updatedID
 	}
+	_, hasOutputUpdate := fields["output_product_id"].(int64)
 	if updatedID, ok := fields["output_product_id"].(int64); ok {
 		outputID = updatedID
 	}
 	if inputID == outputID {
 		return nil, apperrors.BadRequest("input and output products must be different", nil)
+	}
+	if hasInputUpdate || hasOutputUpdate {
+		if err = lockOperationMaterial(ctx, tx, inputID, outputID); err != nil {
+			return nil, err
+		}
 	}
 	if changes.Replace {
 		current, loadErr := loadParameters(ctx, qTx, []int64{id})
@@ -292,6 +367,10 @@ func (repo *Repository) UpdateOperation(ctx context.Context, id int64, updates m
 		return nil, err
 	}
 	parameters, err := loadParameters(ctx, qTx, []int64{id})
+	if err != nil {
+		return nil, err
+	}
+	op, err = getJoinedOperationByID(ctx, tx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -365,10 +444,9 @@ func (repo *Repository) GetProductOperations(ctx context.Context, productID int6
 		return nil, errors.New("db pool is empty")
 	}
 
-	builder := psql.Select(operationColumns...).
-		From(operationsTable).
-		Where(squirrel.Eq{"output_product_id": productID}).
-		OrderBy("step_number", "id")
+	builder := operationSelectBuilder().
+		Where(squirrel.Eq{"o.output_product_id": productID}).
+		OrderBy("o.step_number")
 
 	return repo.queryOperations(ctx, "GetProductOperations", builder)
 }
@@ -387,7 +465,7 @@ func (repo *Repository) queryOperations(ctx context.Context, op string, builder 
 
 	operations := make([]entities.Operation, 0)
 	for rows.Next() {
-		item, scanErr := scanOperation(rows)
+		item, scanErr := scanJoinedOperation(rows)
 		if scanErr != nil {
 			return nil, fmt.Errorf("%s: scan: %w", op, scanErr)
 		}
@@ -411,12 +489,140 @@ func (repo *Repository) queryOperations(ctx context.Context, op string, builder 
 	return operations, nil
 }
 
+// scanJoinedOperation читает строку со столбцами operationSelectColumns.
+func scanJoinedOperation(row pgx.Row) (*entities.Operation, error) {
+	var (
+		op                entities.Operation
+		description       *string
+		stepNumber        int32
+		profHourSalary    *float64
+		inID              *int64
+		inName            *string
+		inUnits           *string
+		inPrice           *float64
+		inIsPurchased     *bool
+		inIsFinalProduct  *bool
+		inClassID         *int64
+		inClassName       *string
+		inClassParentID   *int64
+		outID             *int64
+		outName           *string
+		outUnits          *string
+		outPrice          *float64
+		outIsPurchased    *bool
+		outIsFinalProduct *bool
+		outClassID        *int64
+		outClassName      *string
+		outClassParentID  *int64
+	)
+	err := row.Scan(
+		&op.ID,
+		&op.Name,
+		&description,
+		&op.ClassID,
+		&op.OperationClass.Name,
+		&op.OperationClass.ParentID,
+		&op.ProfessionID,
+		&op.Profession.Name,
+		&profHourSalary,
+		&op.LaborCost,
+		&stepNumber,
+		&op.Equipment.Name,
+		&op.Equipment.WorkCenter,
+		&inID,
+		&inName,
+		&inUnits,
+		&inPrice,
+		&inIsPurchased,
+		&inIsFinalProduct,
+		&inClassID,
+		&inClassName,
+		&inClassParentID,
+		&outID,
+		&outName,
+		&outUnits,
+		&outPrice,
+		&outIsPurchased,
+		&outIsFinalProduct,
+		&outClassID,
+		&outClassName,
+		&outClassParentID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	if description != nil {
+		op.Description = *description
+	}
+	op.StepNumber = stepNumber
+	op.OperationClass.ID = op.ClassID
+	op.Profession.ID = op.ProfessionID
+	op.Profession.HourSalary = profHourSalary
+
+	if inID != nil {
+		op.Materials.MaterialID = *inID
+		op.InputMaterial.ID = *inID
+	}
+	if inName != nil {
+		op.InputMaterial.Name = *inName
+	}
+	if inUnits != nil {
+		op.InputMaterial.Unit = *inUnits
+	}
+	if inPrice != nil {
+		op.InputMaterial.Price = *inPrice
+	}
+	if inIsPurchased != nil {
+		op.InputMaterial.IsPurchased = *inIsPurchased
+	}
+	if inIsFinalProduct != nil {
+		op.InputMaterial.IsFinalProduct = *inIsFinalProduct
+	}
+	if inClassID != nil {
+		inClass := entities.ClassShort{ID: *inClassID, ParentID: inClassParentID}
+		if inClassName != nil {
+			inClass.Name = *inClassName
+		}
+		op.InputMaterial.Class = &inClass
+	}
+
+	if outID != nil {
+		op.Materials.ProductID = *outID
+		op.OutputProduct.ID = *outID
+	}
+	if outName != nil {
+		op.OutputProduct.Name = *outName
+	}
+	if outUnits != nil {
+		op.OutputProduct.Unit = *outUnits
+	}
+	if outPrice != nil {
+		op.OutputProduct.Price = *outPrice
+	}
+	if outIsPurchased != nil {
+		op.OutputProduct.IsPurchased = *outIsPurchased
+	}
+	if outIsFinalProduct != nil {
+		op.OutputProduct.IsFinalProduct = *outIsFinalProduct
+	}
+	if outClassID != nil {
+		outClass := entities.ClassShort{ID: *outClassID, ParentID: outClassParentID}
+		if outClassName != nil {
+			outClass.Name = *outClassName
+		}
+		op.OutputProduct.Class = &outClass
+	}
+	return &op, nil
+}
+
 // scanOperation читает строку со столбцами operationColumns.
 func scanOperation(row pgx.Row) (*entities.Operation, error) {
 	var (
 		op          entities.Operation
 		description *string
 		stepNumber  int32
+		inputID     *int64
+		outputID    *int64
 	)
 	err := row.Scan(
 		&op.ID,
@@ -428,8 +634,8 @@ func scanOperation(row pgx.Row) (*entities.Operation, error) {
 		&stepNumber,
 		&op.Equipment.Name,
 		&op.Equipment.WorkCenter,
-		&op.Materials.MaterialID,
-		&op.Materials.ProductID,
+		&inputID,
+		&outputID,
 	)
 	if err != nil {
 		return nil, err
@@ -437,8 +643,31 @@ func scanOperation(row pgx.Row) (*entities.Operation, error) {
 	if description != nil {
 		op.Description = *description
 	}
+	if inputID != nil {
+		op.Materials.MaterialID = *inputID
+	}
+	if outputID != nil {
+		op.Materials.ProductID = *outputID
+	}
 	op.StepNumber = stepNumber
 	return &op, nil
+}
+
+func lockOperationMaterial(ctx context.Context, tx pgx.Tx, materialID, productID int64) error {
+	var exists int
+	err := tx.QueryRow(
+		ctx,
+		"SELECT 1 FROM materials WHERE material_id = $1 AND product_id = $2 FOR SHARE",
+		materialID,
+		productID,
+	).Scan(&exists)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return apperrors.BadRequest("material is not part of the output product", err)
+	}
+	if err != nil {
+		return fmt.Errorf("check operation material: %w", err)
+	}
+	return nil
 }
 
 // wrapDBError переводит ошибки ограничений PostgreSQL в ошибки приложения.
@@ -449,7 +678,7 @@ func wrapDBError(op string, err error) error {
 	}
 	switch pgErr.Code {
 	case "23503": // foreign_key_violation
-		return apperrors.NotFound(foreignKeyMessage(pgErr.ConstraintName), err)
+		return apperrors.BadRequest(foreignKeyMessage(pgErr.ConstraintName), err)
 	case "23505": // unique_violation
 		return apperrors.Conflict("Operation with this step number already exists for the product", err)
 	case "23514", "23502": // check_violation, not_null_violation

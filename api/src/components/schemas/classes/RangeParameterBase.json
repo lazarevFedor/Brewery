@@ -20,6 +20,14 @@
     "unit": {
       "type": "string",
       "example": "L"
+    },
+    "price_per_unit": {
+      "type": "number",
+      "format": "double",
+      "minimum": 0,
+      "default": 0,
+      "description": "Стоимость за единицу параметра (например, цена за 1 метр или 1 грамм)",
+      "example": 120.5
     }
   }
 }

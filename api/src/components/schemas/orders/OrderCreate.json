@@ -1,0 +1,19 @@
+{
+  "type": "object",
+  "required": [
+    "customer_id"
+  ],
+  "properties": {
+    "customer_id": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Идентификатор покупателя (customers.id)",
+      "example": 1
+    },
+    "comment": {
+      "type": "string",
+      "description": "Комментарий к заказу",
+      "example": "Доставка ко входу со двора"
+    }
+  }
+}

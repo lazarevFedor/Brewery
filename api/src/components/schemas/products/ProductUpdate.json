@@ -14,6 +14,12 @@
           "nullable": true,
           "description": "Пропущенное поле или текущий ID сохраняет связь с базовым изделием и состав. Значение null снимает связь и сохраняет состав. При смене базы состав изделия приводится к составу новой базы."
         },
+        "template_id": {
+          "type": "integer",
+          "minimum": 1,
+          "nullable": true,
+          "description": "Необязательный идентификатор шаблона изделия"
+        },
         "amount": {
           "type": "integer"
         },
@@ -22,7 +28,7 @@
         },
         "is_final_product": {
           "type": "boolean",
-          "description": "Флаг, указывающий, является ли продукт конечным готовым изделием",
+          "description": "Флаг конечного готового изделия. При итоговом kind=template значение должно быть true. При смене вида на template для нефинального изделия передайте true в том же запросе.",
           "example": true
         },
         "parameters": {
@@ -40,11 +46,45 @@
               }
             ]
           }
+        },
+        "constraints": {
+          "type": "object",
+          "description": "Изменения правил по кодам для изделия с итоговым kind=template. Пропущенный код сохраняет правило, объект создаёт или целиком заменяет правило, null удаляет его. Пустой объект сохраняет все правила.",
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConstraintInput"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
+              }
+            ]
+          },
+          "example": {
+            "second_addition": null
+          }
+        },
+        "configurable_parameters": {
+          "type": "object",
+          "description": "Updates only the supplied configurable parameter specs (for template products); null removes an entry from configurable_parameters.",
+          "additionalProperties": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ConfigurableParameterSpec"
+              }
+            ],
+            "nullable": true
+          }
         }
       },
-      "description": "Changing class_id revalidates retained parameters against the new class. Remove incompatible fields with null in the same request. Omitting price, is_purchased, or is_final_product preserves the current value.",
+      "description": "Changing class_id revalidates retained parameters against the new class. Remove incompatible fields with null in the same request. Omitting price, is_purchased, is_final_product, or kind preserves the current value. Updating id is not allowed.",
       "example": {
         "name": "Балтика 0 Экстра",
+        "kind": "template",
         "price": 120.5,
         "is_purchased": false,
         "is_final_product": true,

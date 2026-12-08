@@ -8,19 +8,30 @@
       "required": [
         "id",
         "name",
-        "class_id",
-        "base_id",
+        "kind",
+        "class",
+        "base_product",
         "price",
         "is_purchased",
         "is_final_product",
-        "parameters"
+        "parameters",
+        "configurable_parameters"
       ],
       "properties": {
         "id": {
           "type": "integer"
         },
         "class": {
-          "$ref": "#/components/schemas/ClassBase"
+          "$ref": "#/components/schemas/ClassShort"
+        },
+        "base_product": {
+          "allOf": [
+            {
+              "$ref": "#/components/schemas/ProductShort"
+            }
+          ],
+          "nullable": true,
+          "description": "Базовое изделие, на основе которого создано текущее"
         },
         "parameters": {
           "type": "object",
@@ -36,16 +47,16 @@
             ]
           }
         },
-        "class_id": {
-          "type": "integer"
-        },
-        "base_id": {
-          "type": "integer",
-          "nullable": true,
-          "description": "ID базового изделия, на основе которого создано текущее"
+        "configurable_parameters": {
+          "type": "object",
+          "description": "Параметры класса, предназначенные для динамического конфигурирования пользователем (только для kind=template). Ключи не должны пересекаться с parameters.",
+          "additionalProperties": {
+            "$ref": "#/components/schemas/ConfigurableParameterSpec"
+          },
+          "default": {}
         },
         "amount": {
-          "type": "integer"
+          "type": "number"
         },
         "units": {
           "type": "string"
@@ -60,11 +71,14 @@
       "example": {
         "id": 1,
         "name": "Балтика 0",
+        "kind": "simple",
+        "template_id": null,
         "class": {
-          "name": "Светлое"
+          "id": 3,
+          "name": "Светлое",
+          "parent_id": 1
         },
-        "class_id": 1,
-        "base_id": null,
+        "base_product": null,
         "price": 100.5,
         "is_purchased": false,
         "is_final_product": true,
@@ -73,7 +87,8 @@
         "parameters": {
           "alcohol": 0.5,
           "density": 11.0
-        }
+        },
+        "configurable_parameters": {}
       }
     }
   ]

@@ -1,0 +1,13 @@
+{
+  "type": "object",
+  "required": ["constraints"],
+  "properties": {
+    "constraints": {
+      "type": "object",
+      "description": "Редактируемые правила по постоянному непустому коду. Если у шаблона нет правил, возвращается пустой объект.",
+      "additionalProperties": {
+        "$ref": "#/components/schemas/ConstraintInput"
+      }
+    }
+  }
+}

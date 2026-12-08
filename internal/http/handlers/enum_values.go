@@ -5,6 +5,7 @@ import (
 	"Brewery/internal/entities"
 	"context"
 	"errors"
+	"math"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -56,12 +57,17 @@ func (h *enumValuesHandlers) CreateEnumValue(c *gin.Context) {
 	}
 
 	var req enumValue
-	if !bindJSON(c, &req) {
+	if !bindJSONUseNumber(c, &req) {
 		return
 	}
 
 	if req.ParameterID <= 0 || req.EnumType == "" || req.Value == nil {
 		writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "parameter_id, enum_type and value are required")
+		return
+	}
+
+	if req.Price < 0 || math.IsNaN(req.Price) || math.IsInf(req.Price, 0) {
+		writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "price must be a finite non-negative number")
 		return
 	}
 
@@ -96,9 +102,9 @@ func (h *enumValuesHandlers) ListEnumValues(c *gin.Context) {
 		return
 	}
 
-	response := make([]enumValue, 0, len(values))
+	response := make([]enumValueResponse, 0, len(values))
 	for _, value := range values {
-		response = append(response, enumValueFromEntity(value))
+		response = append(response, enumValueResponseFromEntity(value))
 	}
 	c.JSON(http.StatusOK, response)
 }
@@ -116,9 +122,17 @@ func (h *enumValuesHandlers) UpdateEnumValue(c *gin.Context) {
 		return
 	}
 
-	updates, ok := bindUpdates(c)
+	updates, ok := bindUpdatesPreservingNumbers(c, "value")
 	if !ok {
 		return
+	}
+
+	if rawPrice, hasPrice := updates["price"]; hasPrice {
+		price, isNum := rawPrice.(float64)
+		if !isNum || price < 0 || math.IsNaN(price) || math.IsInf(price, 0) {
+			writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "price must be a finite non-negative number")
+			return
+		}
 	}
 
 	if err = h.uc.UpdateEnumValue(c.Request.Context(), toUint(id), updates); err != nil {

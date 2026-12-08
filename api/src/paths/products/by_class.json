@@ -4,6 +4,7 @@
       "Products"
     ],
     "summary": "Get products by class",
+    "description": "Возвращает изделия класса с kind=simple и kind=template. Варианты исполнения (variant) исключены.",
     "operationId": "listProductsByClass",
     "parameters": [
       {

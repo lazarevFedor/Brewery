@@ -7,7 +7,11 @@ import (
 	"Brewery/internal/http/middleware"
 	"Brewery/internal/http/routers"
 	"Brewery/internal/repository/class"
+	"Brewery/internal/repository/constraint"
+	"Brewery/internal/repository/customer"
 	"Brewery/internal/repository/operation"
+	"Brewery/internal/repository/order"
+	"Brewery/internal/repository/product"
 	"Brewery/internal/usecase"
 	"Brewery/migrator"
 	"Brewery/pkg/logger"
@@ -56,7 +60,7 @@ func main() {
 	}
 
 	classRepo := class.NewClassRepository(pool)
-	productRepo := usecase.NewProductRepository(pool)
+	productRepo := product.NewRepository(pool)
 	materialRepo := usecase.NewMaterialRepository(pool)
 	historyRepo := usecase.NewHistoryRecordRepository(pool)
 	enumParametersRepo := usecase.NewEnumParametersRepository(pool)
@@ -67,16 +71,23 @@ func main() {
 	equipmentRepo := usecase.NewEquipmentRepository(pool)
 	operationRepo := operation.NewRepository(pool)
 
+	customerRepo := customer.NewRepository(pool)
+	orderRepo := order.NewRepository(pool)
+	constraintsRepo := constraint.NewRepository(pool)
+
 	classService := usecase.NewClassService(classRepo, classParametersRepo)
 	productService := usecase.NewProductService(productRepo, enumValuesRepo, classParametersRepo, classRepo, materialRepo)
 	materialService := usecase.NewMaterialService(materialRepo, productRepo)
 	historyService := usecase.NewHistoryService(historyRepo)
-	enumParametersService := usecase.NewEnumParametersService(enumParametersRepo)
-	enumValuesService := usecase.NewEnumValuesService(enumValuesRepo)
-	rangeParametersService := usecase.NewRangeParametersService(rangeParametersRepo)
+	enumParametersService := usecase.NewEnumParametersService(enumParametersRepo, constraintsRepo)
+	enumValuesService := usecase.NewEnumValuesService(enumValuesRepo, constraintsRepo)
+	rangeParametersService := usecase.NewRangeParametersService(rangeParametersRepo, constraintsRepo)
 	aggregateService := usecase.NewAggregateService(aggregateRepo)
 	equipmentService := usecase.NewEquipmentService(equipmentRepo)
 	operationService := usecase.NewOperationService(operationRepo, materialRepo, productRepo, classRepo, classParametersRepo, enumValuesRepo)
+	customerService := usecase.NewCustomerService(customerRepo)
+	orderService := usecase.NewOrderService(orderRepo, productRepo)
+	constraintsService := usecase.NewConstraintsService(constraintsRepo)
 
 	engine := gin.New()
 	engine.Use(gin.Recovery())
@@ -108,6 +119,10 @@ func main() {
 	h := handlers.Handlers{
 		ClassHandler:           handlers.NewClassHandlers(classService),
 		ProductHandler:         handlers.NewProductHandlers(productService),
+		ProductConfigHandler:   handlers.NewProductConfigHandlers(productService),
+		ConfigurationHandler:   handlers.NewConfigurationHandlers(constraintsService),
+		CustomerHandler:        handlers.NewCustomerHandlers(customerService),
+		OrderHandler:           handlers.NewOrderHandlers(orderService),
 		MaterialHandler:        handlers.NewMaterialHandlers(materialService),
 		HistoryHandler:         handlers.NewHistoryHandlers(historyService),
 		EnumParametersHandler:  handlers.NewEnumParametersHandlers(enumParametersService),

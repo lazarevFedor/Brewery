@@ -91,11 +91,45 @@ func (repo *Repository) DeleteMaterial(ctx context.Context, productID, materialI
 	if repo.Pool == nil {
 		return errors.New("db pool is empty")
 	}
+	tx, err := repo.Pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("DeleteMaterial: begin tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var exists int
+	err = tx.QueryRow(
+		ctx,
+		"SELECT 1 FROM materials WHERE material_id = $1 AND product_id = $2 FOR UPDATE",
+		materialID,
+		productID,
+	).Scan(&exists)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return apperrors.NotFound("material not found in the product", nil)
+	}
+	if err != nil {
+		return fmt.Errorf("DeleteMaterial: lock material: %w", err)
+	}
+
+	var usedByOperation bool
+	err = tx.QueryRow(
+		ctx,
+		"SELECT EXISTS (SELECT 1 FROM operations WHERE input_product_id = $1 AND output_product_id = $2)",
+		materialID,
+		productID,
+	).Scan(&usedByOperation)
+	if err != nil {
+		return fmt.Errorf("DeleteMaterial: check operations: %w", err)
+	}
+	if usedByOperation {
+		return apperrors.Conflict("material is used by an operation", nil)
+	}
+
 	params := queries.DeleteMaterialParams{
 		MaterialID: materialID,
 		ProductID:  productID,
 	}
-	deleted, err := repo.query.DeleteMaterial(ctx, params)
+	deleted, err := repo.query.WithTx(tx).DeleteMaterial(ctx, params)
 	if err != nil {
 		if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.ConstraintName == "fk_operations_material" {
 			if pgErr.Code == "23503" || pgErr.Code == "23001" {
@@ -106,6 +140,9 @@ func (repo *Repository) DeleteMaterial(ctx context.Context, productID, materialI
 	}
 	if deleted == 0 {
 		return apperrors.NotFound("material not found in the product", nil)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("DeleteMaterial: commit: %w", err)
 	}
 	return nil
 }
@@ -119,6 +156,13 @@ func (repo *Repository) GetMaterialsByProduct(ctx context.Context, productID int
 		return nil, fmt.Errorf("GetMaterialsByProductID: %w", err)
 	}
 	matProducts := mapper.FromGetByProduct(dbMaterials)
+	for i, row := range dbMaterials {
+		matProducts[i].ProdClass = entities.Class{
+			ID:       row.ClassID,
+			Name:     row.ClassName,
+			ParentID: row.ClassParentID,
+		}
+	}
 	return matProducts, nil
 }
 
@@ -135,5 +179,8 @@ func (repo *Repository) GetProductsByMaterial(ctx context.Context, materialID in
 		return nil, fmt.Errorf("GetProductsByMaterial: %w", err)
 	}
 	matProducts := mapper.FromGetByMaterial(dbMatProducts)
+	for i, row := range dbMatProducts {
+		matProducts[i].ProdClass.ParentID = row.ClassParentID
+	}
 	return matProducts, nil
 }

@@ -12,6 +12,12 @@
     },
     "unit": {
       "type": "string"
+    },
+    "price_per_unit": {
+      "type": "number",
+      "format": "double",
+      "minimum": 0,
+      "description": "Стоимость за единицу параметра"
     }
   }
 }

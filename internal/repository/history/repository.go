@@ -57,17 +57,18 @@ func (repo *Repository) GetHistoryByProduct(
 	if repo.Pool == nil {
 		return nil, errors.New("db pool is empty")
 	}
-	builder := squirrel.Select("id", "product_id", "changes", "created_at").
-		From("change_history").
+	builder := squirrel.Select("ch.id", "ch.product_id", "p.name", "ch.changes", "ch.created_at").
+		From("change_history ch").
+		Join("products p ON p.id = ch.product_id").
 		PlaceholderFormat(squirrel.Dollar).
-		Where(squirrel.Eq{"product_id": productID}).
-		OrderBy("created_at DESC", "id DESC")
+		Where(squirrel.Eq{"ch.product_id": productID}).
+		OrderBy("ch.created_at DESC", "ch.id DESC")
 
 	if !start.IsZero() {
-		builder = builder.Where(squirrel.GtOrEq{"created_at": start})
+		builder = builder.Where(squirrel.GtOrEq{"ch.created_at": start})
 	}
 	if !end.IsZero() {
-		builder = builder.Where(squirrel.LtOrEq{"created_at": end})
+		builder = builder.Where(squirrel.LtOrEq{"ch.created_at": end})
 	}
 	if limit != 0 {
 		builder = builder.Limit(uint64(limit))
@@ -85,18 +86,20 @@ func (repo *Repository) GetHistoryByProduct(
 		return nil, err
 	}
 	defer rows.Close()
-	var dbHistory []queries.ChangeHistory
+	var historyRecords []entities.HistoryRecord
 	for rows.Next() {
-		var p queries.ChangeHistory
-		if err := rows.Scan(&p.ID, &p.ProductID, &p.Changes, &p.CreatedAt); err != nil {
+		var r entities.HistoryRecord
+		var productName string
+		if err := rows.Scan(&r.ID, &r.ProductID, &productName, &r.Changes, &r.CreatedAt); err != nil {
 			return nil, err
 		}
-		dbHistory = append(dbHistory, p)
+		r.Product = entities.ProductShort{ID: r.ProductID, Name: productName}
+		historyRecords = append(historyRecords, r)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("read product history: %w", err)
 	}
-	if len(dbHistory) == 0 {
+	if len(historyRecords) == 0 {
 		_, err := repo.query.GetProductByID(ctx, productID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, apperrors.NotFound(fmt.Sprintf("Product with id %d not found", productID), err)
@@ -105,7 +108,7 @@ func (repo *Repository) GetHistoryByProduct(
 			return nil, fmt.Errorf("get product for history: %w", err)
 		}
 	}
-	return repo.mapper.FromDBChangeHistory(dbHistory), nil
+	return historyRecords, nil
 }
 
 func (repo *Repository) GetHistoryRecordByID(ctx context.Context, id int64) ([]entities.HistoryRecord, error) {
@@ -114,8 +117,17 @@ func (repo *Repository) GetHistoryRecordByID(ctx context.Context, id int64) ([]e
 	}
 	dbRecord, err := repo.query.GetHistoryRecordByID(ctx, id)
 	if err != nil {
-		return nil, fmt.Errorf("InsertChange: %w", err)
+		return nil, fmt.Errorf("GetHistoryRecordByID: %w", err)
 	}
-	history := repo.mapper.FromDBChangeHistory(dbRecord)
+	history := make([]entities.HistoryRecord, 0, len(dbRecord))
+	for _, row := range dbRecord {
+		history = append(history, entities.HistoryRecord{
+			ID:        row.ID,
+			ProductID: row.ProductID,
+			Product:   entities.ProductShort{ID: row.ProductID, Name: row.ProductName},
+			Changes:   row.Changes,
+			CreatedAt: row.CreatedAt,
+		})
+	}
 	return history, nil
 }

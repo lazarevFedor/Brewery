@@ -65,9 +65,12 @@ SELECT
     p.is_final_product,
     p.units,
     p.class_id,
-    p.base_id
+    p.base_id,
+    c.name AS class_name,
+    c.parent_id AS class_parent_id
 FROM materials m
 JOIN products p ON p.id = m.material_id
+JOIN classes c ON p.class_id = c.id
 WHERE m.product_id = $1
 `
 
@@ -82,6 +85,8 @@ type GetMaterialsByProductIDRow struct {
 	Units          *string
 	ClassID        int64
 	BaseID         *int64
+	ClassName      string
+	ClassParentID  *int64
 }
 
 func (q *Queries) GetMaterialsByProductID(ctx context.Context, productID int64) ([]GetMaterialsByProductIDRow, error) {
@@ -104,6 +109,8 @@ func (q *Queries) GetMaterialsByProductID(ctx context.Context, productID int64) 
 			&i.Units,
 			&i.ClassID,
 			&i.BaseID,
+			&i.ClassName,
+			&i.ClassParentID,
 		); err != nil {
 			return nil, err
 		}
@@ -127,7 +134,8 @@ SELECT
     p.units,
     p.class_id,
     p.base_id,
-    c.name AS class_name
+    c.name AS class_name,
+    c.parent_id AS class_parent_id
 FROM materials m
 JOIN products p ON p.id = m.product_id
 JOIN classes c ON p.class_id = c.id
@@ -154,6 +162,7 @@ type GetProductsByMaterialRow struct {
 	ClassID        int64
 	BaseID         *int64
 	ClassName      string
+	ClassParentID  *int64
 }
 
 func (q *Queries) GetProductsByMaterial(ctx context.Context, arg GetProductsByMaterialParams) ([]GetProductsByMaterialRow, error) {
@@ -177,6 +186,7 @@ func (q *Queries) GetProductsByMaterial(ctx context.Context, arg GetProductsByMa
 			&i.ClassID,
 			&i.BaseID,
 			&i.ClassName,
+			&i.ClassParentID,
 		); err != nil {
 			return nil, err
 		}

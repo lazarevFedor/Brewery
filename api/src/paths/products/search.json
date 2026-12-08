@@ -4,6 +4,7 @@
       "Products"
     ],
     "summary": "Filter products by exact parameter values",
+    "description": "Поиск изделий (только kind=simple и kind=template; варианты исполнения variant исключены).",
     "operationId": "searchProducts",
     "parameters": [
       {

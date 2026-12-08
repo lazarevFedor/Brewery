@@ -1,0 +1,93 @@
+{
+  "get": {
+    "tags": [
+      "Orders"
+    ],
+    "summary": "Get all orders",
+    "operationId": "listOrders",
+    "parameters": [
+      {
+        "$ref": "#/components/parameters/Offset"
+      },
+      {
+        "$ref": "#/components/parameters/Limit"
+      },
+      {
+        "name": "customer_id",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "description": "Фильтр по идентификатору покупателя"
+      }
+    ],
+    "responses": {
+      "200": {
+        "description": "Список заказов",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Order"
+              }
+            }
+          }
+        }
+      },
+      "400": {
+        "$ref": "#/components/responses/400_bad_request"
+      },
+      "500": {
+        "$ref": "#/components/responses/500_internal_server_error"
+      },
+      "501": {
+        "$ref": "#/components/responses/501_not_implemented"
+      }
+    }
+  },
+  "post": {
+    "tags": [
+      "Orders"
+    ],
+    "summary": "Create a new order",
+    "description": "Создаёт новый заказ для указанного покупателя. Номер (number) назначается сервером.",
+    "operationId": "createOrder",
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/OrderCreate"
+          }
+        }
+      }
+    },
+    "responses": {
+      "201": {
+        "description": "Созданный заказ",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Order"
+            }
+          }
+        }
+      },
+      "400": {
+        "$ref": "#/components/responses/400_bad_request"
+      },
+      "404": {
+        "$ref": "#/components/responses/404_not_found"
+      },
+      "500": {
+        "$ref": "#/components/responses/500_internal_server_error"
+      },
+      "501": {
+        "$ref": "#/components/responses/501_not_implemented"
+      }
+    }
+  }
+}

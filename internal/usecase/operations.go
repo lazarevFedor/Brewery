@@ -239,6 +239,26 @@ func (s *OperationService) UpdateOperation(ctx context.Context, id int64, update
 	if err := s.validateOperationClasses(ctx, classID, professionID); err != nil {
 		return nil, err
 	}
+	if matUpdates, ok := normalized["materials"].(map[string]any); ok {
+		targetMaterialID := current.Materials.MaterialID
+		targetProductID := current.Materials.ProductID
+		if v, has := matUpdates["material_id"].(int64); has {
+			targetMaterialID = v
+		}
+		if v, has := matUpdates["product_id"].(int64); has {
+			targetProductID = v
+		}
+		if targetMaterialID == targetProductID {
+			return nil, apperrors.BadRequest("input and output products must be different", nil)
+		}
+		materials, matErr := s.loadOperationMaterials(ctx, targetProductID)
+		if matErr != nil {
+			return nil, matErr
+		}
+		if _, exists := materials[targetMaterialID]; !exists {
+			return nil, apperrors.BadRequest("material is not part of the output product", nil)
+		}
+	}
 
 	patch, _ := normalized["parameters"].(map[string]any)
 	delete(normalized, "parameters")
@@ -275,6 +295,9 @@ func (s *OperationService) loadOperationMaterials(ctx context.Context, productID
 
 func (s *OperationService) fillOperationMaterial(ctx context.Context, op *entities.Operation, materialsByProduct map[int64]map[int64]entities.Material) error {
 	productID := op.Materials.ProductID
+	if productID == 0 || op.Materials.MaterialID == 0 {
+		return nil
+	}
 	materials, loaded := materialsByProduct[productID]
 	if !loaded {
 		var err error
@@ -310,6 +333,10 @@ func (s *OperationService) GetProductTechCard(ctx context.Context, productID int
 	}
 	if err != nil {
 		return nil, fmt.Errorf("get product for tech card: %w", err)
+	}
+	unitParameterCost, err := s.ProductRepo.GetProductParameterCost(ctx, productID)
+	if err != nil {
+		return nil, fmt.Errorf("get parameter cost for product %d: %w", productID, err)
 	}
 
 	materials := NewMaterialService(s.MaterialRepo, s.ProductRepo)
@@ -347,13 +374,34 @@ func (s *OperationService) GetProductTechCard(ctx context.Context, productID int
 		}
 		laborCost += rate * operation.LaborCost * requiredQuantities[operation.Materials.ProductID]
 	}
-	total := materialCost + laborCost
+	parametersCost := unitParameterCost * float64(quantity)
+	total := materialCost + laborCost + parametersCost
 	if math.IsNaN(total) || math.IsInf(total, 0) {
 		return nil, apperrors.Validation("calculated production cost is out of range", nil)
 	}
+	productShort := &entities.ProductShort{
+		ID:   product.ID,
+		Name: product.Name,
+		Class: &entities.ClassShort{
+			ID:       product.ProdClass.ID,
+			Name:     product.ProdClass.Name,
+			ParentID: product.ProdClass.ParentID,
+		},
+		Unit:           product.Unit,
+		Price:          product.Price,
+		IsPurchased:    product.IsPurchased,
+		IsFinalProduct: product.IsFinalProduct,
+	}
 	return &entities.ProductTechCard{
-		ProductID:     productID,
-		TotalCost:     total,
+		ProductID: productID,
+		Product:   productShort,
+		TotalCost: total,
+		CostBreakdown: entities.CostBreakdown{
+			MaterialsCost:  materialCost,
+			LaborCost:      laborCost,
+			ParametersCost: parametersCost,
+			TotalCost:      total,
+		},
 		Operations:    operations,
 		MaterialNorms: norms,
 	}, nil

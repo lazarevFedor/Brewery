@@ -14,6 +14,7 @@ func InsertEnumValue(enumValue entities.ParameterValueRow) sq.InsertBuilder {
 		"enum_parameter_id": enumValue.EnumClassID,
 		"value_raw":         enumValue.ValueRaw,
 		"position":          enumValue.Position,
+		"price":             enumValue.Price,
 	}
 
 	return psql.
@@ -28,9 +29,12 @@ func SelectEnumValues(field string, valueType entities.EnumType) sq.SelectBuilde
 		Select(
 			"val.id",
 			"val.enum_parameter_id",
+			"param.field_name",
+			"COALESCE(param.unit, '') AS unit",
 			"val.value_raw",
 			"param.enum_type AS value_type",
 			"val.position",
+			"val.price::double precision",
 		).
 		From(enumValuesTable + " val").
 		Join(enumParametersTable + " param ON val.enum_parameter_id = param.id").
@@ -44,9 +48,12 @@ func SelectEnumValuesByParameterID(parameterID uint) sq.SelectBuilder {
 		Select(
 			"val.id",
 			"val.enum_parameter_id",
+			"param.field_name",
+			"COALESCE(param.unit, '') AS unit",
 			"val.value_raw",
 			"param.enum_type AS value_type",
 			"val.position",
+			"val.price::double precision",
 		).
 		From(enumValuesTable + " val").
 		Join(enumParametersTable + " param ON val.enum_parameter_id = param.id").

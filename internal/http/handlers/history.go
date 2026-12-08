@@ -40,16 +40,33 @@ type HistoryHandlers interface {
 	GetHistoryRecord(c *gin.Context)
 }
 
+type historyProductResponse struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name,omitempty"`
+}
+
 // historyRecordResponse - представление записи истории (схема HistoryRecord в swagger).
 type historyRecordResponse struct {
-	ID        int64     `json:"id"`
-	ProductID int64     `json:"product_id"`
-	Changes   string    `json:"changes"`
-	CreatedAt time.Time `json:"created_at"`
+	ID        int64                  `json:"id"`
+	Product   historyProductResponse `json:"product"`
+	Changes   string                 `json:"changes"`
+	CreatedAt time.Time              `json:"created_at"`
 }
 
 func newHistoryRecordResponse(r entities.HistoryRecord) historyRecordResponse {
-	return historyRecordResponse(r)
+	prodID := r.Product.ID
+	if prodID == 0 {
+		prodID = r.ProductID
+	}
+	return historyRecordResponse{
+		ID: r.ID,
+		Product: historyProductResponse{
+			ID:   prodID,
+			Name: r.Product.Name,
+		},
+		Changes:   r.Changes,
+		CreatedAt: r.CreatedAt,
+	}
 }
 
 // historyRecordCreateRequest - тело POST /products/{id}/history (схема HistoryRecordCreate).

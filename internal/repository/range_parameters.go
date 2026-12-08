@@ -36,7 +36,7 @@ func (p *RangeParametersPostgres) InsertRangeParameter(ctx context.Context, para
 	if err != nil {
 		return nil, err
 	}
-	if err := p.Pool.QueryRow(ctx, sql, args...).Scan(&param.ID); err != nil {
+	if err := p.Pool.QueryRow(ctx, sql, args...).Scan(&param.ID, &param.PricePerUnit); err != nil {
 		return nil, rangeParameterWriteError(err)
 	}
 	return param, nil
@@ -167,7 +167,7 @@ func rangeParameterWriteError(err error) error {
 
 func scanRangeParameter(row pgx.Row) (*entities.RangeParameter, error) {
 	var param entities.RangeParameter
-	if err := row.Scan(&param.ID, &param.MinValue, &param.MaxValue, &param.FieldName, &param.Inheritable, &param.Unit); err != nil {
+	if err := row.Scan(&param.ID, &param.MinValue, &param.MaxValue, &param.FieldName, &param.Inheritable, &param.Unit, &param.PricePerUnit); err != nil {
 		return nil, fmt.Errorf("scan range parameter: %w", err)
 	}
 	return &param, nil

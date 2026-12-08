@@ -37,6 +37,9 @@ func (a *AggregatePostgres) InsertAggregate(ctx context.Context, aggregate *enti
 	}
 
 	aggregate.ID = id
+	if err = a.loadAggregateParameters(ctx, aggregate); err != nil {
+		return nil, err
+	}
 	return aggregate, nil
 }
 
@@ -64,6 +67,13 @@ func (a *AggregatePostgres) GetAggregates(ctx context.Context, name string) ([]e
 	}
 	if err = rows.Err(); err != nil {
 		return nil, err
+	}
+	rows.Close()
+
+	for i := range res {
+		if err = a.loadAggregateParameters(ctx, &res[i]); err != nil {
+			return nil, err
+		}
 	}
 
 	return res, nil
@@ -110,7 +120,30 @@ func (a *AggregatePostgres) UpdateAggregate(ctx context.Context, id int64, updat
 	if err != nil {
 		return nil, err
 	}
+	if err = a.loadAggregateParameters(ctx, aggPtr); err != nil {
+		return nil, err
+	}
 	return aggPtr, nil
+}
+
+func (a *AggregatePostgres) loadAggregateParameters(ctx context.Context, agg *entities.Aggregate) error {
+	if agg == nil {
+		return nil
+	}
+	var err error
+	if len(agg.NumericParameters) > 0 {
+		agg.RangeParamDetails, err = loadRangeParametersByIDs(ctx, a.Pool, agg.NumericParameters)
+		if err != nil {
+			return err
+		}
+	}
+	if len(agg.EnumParameters) > 0 {
+		agg.EnumParamDetails, err = loadEnumParametersByIDs(ctx, a.Pool, agg.EnumParameters)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // DeleteAggregate удаляет агрегат с заданным ID из базы данных и возвращает удаленный агрегат.

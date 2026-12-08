@@ -27,6 +27,10 @@ func RegisterRouters(e *gin.Engine, h handlers.Handlers) {
 	registerAggregateRouters(admin, h)
 	registerEquipmentRouters(api, admin, h)
 	registerOperationRouters(api, admin, h)
+	registerProductConfigRouters(api, h)
+	registerConfigurationRouters(admin, h)
+	registerCustomerRouters(api, h)
+	registerOrderRouters(api, h)
 
 	e.GET("/metrics", gin.WrapH(promhttp.Handler()))
 }
@@ -130,4 +134,33 @@ func registerOperationRouters(api, admin *gin.RouterGroup, h handlers.Handlers) 
 	admin.POST("/operations", h.OperationHandler.CreateOperation)
 	admin.PATCH("/operations/:id", h.OperationHandler.UpdateOperation)
 	admin.DELETE("/operations/:id", h.OperationHandler.DeleteOperation)
+}
+
+func registerProductConfigRouters(api *gin.RouterGroup, h handlers.Handlers) {
+	api.GET("/products/:id/config", h.ProductConfigHandler.GetProductConfig)
+}
+
+func registerConfigurationRouters(admin *gin.RouterGroup, h handlers.Handlers) {
+	admin.GET("/products/:id/config/constraints", h.ConfigurationHandler.GetTemplateConstraints)
+	admin.PUT("/config/functions/:code", h.ConfigurationHandler.PutConfigFunction)
+}
+
+func registerCustomerRouters(api *gin.RouterGroup, h handlers.Handlers) {
+	api.GET("/customers", h.CustomerHandler.ListCustomers)
+	api.POST("/customers", h.CustomerHandler.CreateCustomer)
+	api.GET("/customers/:id", h.CustomerHandler.GetCustomer)
+	api.PATCH("/customers/:id", h.CustomerHandler.UpdateCustomer)
+	api.DELETE("/customers/:id", h.CustomerHandler.DeleteCustomer)
+}
+
+func registerOrderRouters(api *gin.RouterGroup, h handlers.Handlers) {
+	api.POST("/orders", h.OrderHandler.CreateOrder)
+	api.GET("/orders", h.OrderHandler.ListOrders)
+	api.GET("/orders/:id", h.OrderHandler.GetOrder)
+	api.PATCH("/orders/:id", h.OrderHandler.UpdateOrder)
+	api.DELETE("/orders/:id", h.OrderHandler.DeleteOrder)
+	api.POST("/orders/:id/place", h.OrderHandler.PlaceOrder)
+	api.POST("/orders/:id/items", h.OrderHandler.AddOrderItem)
+	api.PATCH("/orders/:id/items/:item_id", h.OrderHandler.UpdateOrderItem)
+	api.DELETE("/orders/:id/items/:item_id", h.OrderHandler.DeleteOrderItem)
 }

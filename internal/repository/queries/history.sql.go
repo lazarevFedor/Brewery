@@ -7,30 +7,42 @@ package queries
 
 import (
 	"context"
+	"time"
 )
 
 const getHistoryRecordByID = `-- name: GetHistoryRecordByID :many
 SELECT 
-    id,
-    product_id,
-    changes,
-    created_at
-FROM change_history
-WHERE product_id = $1
+    ch.id,
+    ch.product_id,
+    p.name AS product_name,
+    ch.changes,
+    ch.created_at
+FROM change_history ch
+JOIN products p ON p.id = ch.product_id
+WHERE ch.product_id = $1
 `
 
-func (q *Queries) GetHistoryRecordByID(ctx context.Context, productID int64) ([]ChangeHistory, error) {
+type GetHistoryRecordByIDRow struct {
+	ID          int64
+	ProductID   int64
+	ProductName string
+	Changes     string
+	CreatedAt   time.Time
+}
+
+func (q *Queries) GetHistoryRecordByID(ctx context.Context, productID int64) ([]GetHistoryRecordByIDRow, error) {
 	rows, err := q.db.Query(ctx, getHistoryRecordByID, productID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ChangeHistory
+	var items []GetHistoryRecordByIDRow
 	for rows.Next() {
-		var i ChangeHistory
+		var i GetHistoryRecordByIDRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.ProductID,
+			&i.ProductName,
 			&i.Changes,
 			&i.CreatedAt,
 		); err != nil {

@@ -4,6 +4,7 @@
       "Products"
     ],
     "summary": "Search products in class by parameter ranges",
+    "description": "Поиск изделий класса по параметрам (только kind=simple и kind=template; варианты исполнения variant исключены).",
     "operationId": "searchProductsByClass",
     "parameters": [
       {

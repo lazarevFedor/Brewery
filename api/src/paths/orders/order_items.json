@@ -1,0 +1,110 @@
+{
+  "post": {
+    "tags": [
+      "Orders"
+    ],
+    "summary": "Add product to order",
+    "description": "Добавляет финальное изделие (is_final_product=true) в заказ. Если указано изделие с kind=simple, оно добавляется напрямую. Для шаблона (kind=template) сервер проверяет переданные parameters и вычисляет все правила шаблона на фиксированных и выбранных значениях. Если все правила выполнены, сервер создаёт вариант исполнения (kind=variant), рассчитывает unit_price и добавляет вариант в заказ в одной транзакции. Оформленный заказ (ordered_at не null) изменить нельзя: ответ 409.",
+    "operationId": "addOrderItem",
+    "parameters": [
+      {
+        "$ref": "#/components/parameters/Id"
+      }
+    ],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/OrderItemCreate"
+          },
+          "examples": {
+            "simple_product": {
+              "summary": "Добавление обычного изделия (kind=simple)",
+              "value": {
+                "product_id": 1,
+                "quantity": 10
+              }
+            },
+            "template_product": {
+              "summary": "Добавление шаблона с конфигурацией (создаёт variant на лету)",
+              "value": {
+                "product_id": 7,
+                "quantity": 5.5,
+                "parameters": {
+                  "hop_profile": "Citra + Mosaic",
+                  "dry_hops_g": 250
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "201": {
+        "description": "Позиция добавлена в заказ",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/OrderItem"
+            }
+          }
+        }
+      },
+      "400": {
+        "$ref": "#/components/responses/400_bad_request"
+      },
+      "404": {
+        "$ref": "#/components/responses/404_not_found"
+      },
+      "409": {
+        "$ref": "#/components/responses/409_conflict"
+      },
+      "422": {
+        "description": "Некорректные параметры конфигурации или нарушение правила шаблона. При нарушении правила ответ содержит rule_code и сообщение этого правила.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "rule_code": {
+                      "type": "string",
+                      "description": "Код нарушенного правила шаблона. Присутствует при нарушении правила."
+                    }
+                  }
+                }
+              ]
+            },
+            "examples": {
+              "invalid_parameters": {
+                "value": {
+                  "error": "VALIDATION_ERROR",
+                  "message": "Invalid parameter payload"
+                }
+              },
+              "constraint_violation": {
+                "value": {
+                  "error": "VALIDATION_ERROR",
+                  "message": "Вторая порция хмеля должна быть положительной и не превышать общую массу.",
+                  "rule_code": "second_addition"
+                }
+              }
+            }
+          }
+        }
+      },
+      "500": {
+        "$ref": "#/components/responses/500_internal_server_error"
+      },
+      "501": {
+        "$ref": "#/components/responses/501_not_implemented"
+      }
+    }
+  }
+}

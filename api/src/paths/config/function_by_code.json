@@ -1,0 +1,61 @@
+{
+  "put": {
+    "tags": ["Configuration"],
+    "operationId": "putConfigFunction",
+    "summary": "Создать или заменить библиотечную функцию",
+    "description": "Технолог задаёт функцию для использования в правилах разных шаблонов. Если код уже существует, переданные аргументы, тип результата и текст формулы целиком заменяют прежнее определение.",
+    "security": [{ "bearerAuth": [] }],
+    "parameters": [
+      {
+        "name": "code",
+        "in": "path",
+        "required": true,
+        "description": "Уникальное имя, по которому функция вызывается в выражениях.",
+        "schema": { "type": "string", "pattern": "\\S" },
+        "example": "RatioInRange"
+      }
+    ],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": { "$ref": "#/components/schemas/ConfigFunctionInput" }
+        }
+      }
+    },
+    "responses": {
+      "201": { "description": "Функция создана." },
+      "204": { "description": "Определение существующей функции заменено." },
+      "400": {
+        "description": "Некорректный код функции или структура тела запроса.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ErrorResponse" },
+            "example": { "error": "BAD_REQUEST", "message": "body must not be blank" }
+          }
+        }
+      },
+      "401": { "$ref": "#/components/responses/401_unauthorized" },
+      "409": {
+        "description": "Изменение сигнатуры нарушает сохранённое правило или вызов в другой функции.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ErrorResponse" },
+            "example": { "error": "CONFLICT", "message": "RatioInRange is used by constraint hop_compatibility with four arguments" }
+          }
+        }
+      },
+      "422": {
+        "description": "Ошибка в формуле, несоответствие типов, повтор имени аргумента или цикл вызовов функций.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ErrorResponse" },
+            "example": { "error": "VALIDATION_ERROR", "message": "body must return boolean, got number" }
+          }
+        }
+      },
+      "500": { "$ref": "#/components/responses/500_internal_server_error" },
+      "501": { "$ref": "#/components/responses/501_not_implemented" }
+    }
+  }
+}

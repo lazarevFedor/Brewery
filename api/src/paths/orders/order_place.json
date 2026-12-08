@@ -1,0 +1,45 @@
+{
+  "post": {
+    "tags": [
+      "Orders"
+    ],
+    "summary": "Place order",
+    "description": "Оформляет заказ («Заказать»): записывает время оформления ordered_at и итоговую стоимость total_price, посчитанную по позициям. После оформления заказ нельзя изменить или удалить, его позиции нельзя добавлять, менять и удалять (409). Пустой заказ оформить нельзя (422).",
+    "operationId": "placeOrder",
+    "parameters": [
+      {
+        "$ref": "#/components/parameters/Id"
+      }
+    ],
+    "responses": {
+      "200": {
+        "description": "Заказ оформлен",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Order"
+            }
+          }
+        }
+      },
+      "400": {
+        "$ref": "#/components/responses/400_bad_request"
+      },
+      "404": {
+        "$ref": "#/components/responses/404_not_found"
+      },
+      "409": {
+        "$ref": "#/components/responses/409_conflict"
+      },
+      "422": {
+        "$ref": "#/components/responses/422_validation_error"
+      },
+      "500": {
+        "$ref": "#/components/responses/500_internal_server_error"
+      },
+      "501": {
+        "$ref": "#/components/responses/501_not_implemented"
+      }
+    }
+  }
+}

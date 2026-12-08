@@ -1,0 +1,56 @@
+{
+  "type": "object",
+  "required": [
+    "id",
+    "number",
+    "customer",
+    "created_at",
+    "ordered_at",
+    "total_price",
+    "items"
+  ],
+  "properties": {
+    "id": {
+      "type": "integer",
+      "example": 1
+    },
+    "number": {
+      "type": "string",
+      "description": "Уникальный номер заказа, генерируемый сервером",
+      "example": "ORD-2026-0001"
+    },
+    "customer": {
+      "$ref": "#/components/schemas/Customer"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "example": "2026-12-01T01:20:00Z"
+    },
+    "comment": {
+      "type": "string",
+      "example": "Доставка ко входу со двора"
+    },
+    "ordered_at": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true,
+      "description": "Время оформления заказа (POST /orders/{id}/place). null — заказ ещё черновик и его можно менять",
+      "example": "2026-12-05T16:40:00Z"
+    },
+    "total_price": {
+      "type": "number",
+      "format": "double",
+      "minimum": 0,
+      "description": "Полная стоимость заказа. У черновика считается при каждом чтении как сумма quantity * unit_price по позициям, у оформленного заказа — значение, сохранённое при оформлении",
+      "example": 825.0
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/components/schemas/OrderItem"
+      },
+      "default": []
+    }
+  }
+}

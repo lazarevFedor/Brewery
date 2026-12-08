@@ -4,6 +4,7 @@
       "Products"
     ],
     "summary": "Get all products",
+    "description": "Возвращает список изделий с kind=simple и kind=template. Варианты исполнения (variant) в общий список не включаются.",
     "operationId": "listProducts",
     "parameters": [
       {
@@ -49,6 +50,7 @@
       "Products"
     ],
     "summary": "Create product",
+    "description": "Для изделия kind=template можно передать карту правил constraints. Некорректная структура правила даёт 400, ошибка в выражении даёт 422.",
     "operationId": "createProduct",
     "security": [
       {
@@ -61,6 +63,67 @@
         "application/json": {
           "schema": {
             "$ref": "#/components/schemas/ProductCreate"
+          },
+          "examples": {
+            "simple": {
+              "summary": "Обычное неизменяемое изделие (kind=simple)",
+              "value": {
+                "name": "Балтика 0",
+                "kind": "simple",
+                "class": {
+                  "name": "Светлое"
+                },
+                "base_id": null,
+                "template_id": null,
+                "price": 100.5,
+                "amount": 100,
+                "units": "L",
+                "is_purchased": false,
+                "is_final_product": true,
+                "parameters": {
+                  "volume": 12.5,
+                  "city": "Москва"
+                },
+                "configurable_parameters": {}
+              }
+            },
+            "template": {
+              "summary": "Типовой шаблон с конфигурируемыми параметрами (kind=template)",
+              "value": {
+                "name": "Светлый эль с сухим охмелением",
+                "kind": "template",
+                "class_id": 7,
+                "base_id": null,
+                "template_id": null,
+                "price": 150.0,
+                "amount": 500,
+                "units": "L",
+                "is_purchased": false,
+                "is_final_product": true,
+                "parameters": {
+                  "batch_volume_l": 500
+                },
+                "constraints": {
+                  "second_addition": {
+                    "kind": "expr",
+                    "message": "Вторая порция хмеля должна быть положительной и не превышать общую массу.",
+                    "when": "is_set(second_hop_addition_g)",
+                    "assert": "second_hop_addition_g > 0 and second_hop_addition_g <= dry_hops_g"
+                  }
+                },
+                "configurable_parameters": {
+                  "hop_profile": {
+                    "required": true
+                  },
+                  "dry_hops_g": {
+                    "required": true
+                  },
+                  "second_hop_addition_g": {
+                    "required": false
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -82,8 +145,14 @@
       "409": {
         "$ref": "#/components/responses/409_conflict"
       },
+      "422": {
+        "$ref": "#/components/responses/422_constraint_expression"
+      },
       "500": {
         "$ref": "#/components/responses/500_internal_server_error"
+      },
+      "501": {
+        "$ref": "#/components/responses/501_not_implemented"
       }
     }
   }

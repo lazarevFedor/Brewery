@@ -1,0 +1,12 @@
+{
+  "description": "Для операции ещё не подключена необходимая реализация.",
+  "content": {
+    "application/json": {
+      "schema": { "$ref": "#/components/schemas/ErrorResponse" },
+      "example": {
+        "error": "NOT_IMPLEMENTED",
+        "message": "Not implemented yet"
+      }
+    }
+  }
+}

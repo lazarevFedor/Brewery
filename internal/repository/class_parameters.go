@@ -45,7 +45,6 @@ func (p *ClassParametersPostgres) GetParameters(
 	}
 	var rangeIDs []int64
 	var enumIDs []int64
-	var query sq.SelectBuilder
 
 	if classID != 0 {
 		query := queries.SelectParameterIDsByClass(classID, parameterType)
@@ -75,59 +74,76 @@ func (p *ClassParametersPostgres) GetParameters(
 
 	if ((parameterType == entities.MissingType ||
 		parameterType == entities.RangeParameterType) && classID == 0) || len(rangeIDs) > 0 {
-		query = queries.SelectRangeParameters(rangeIDs)
-		sql, args, err := query.ToSql()
+		var err error
+		rangeParams, err = loadRangeParametersByIDs(ctx, p.Pool, rangeIDs)
 		if err != nil {
 			return nil, nil, err
 		}
-
-		rows, err := p.Pool.Query(ctx, sql, args...)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer rows.Close()
-
-		for rows.Next() {
-			var param *entities.RangeParameter
-			param, err = scanRangeParameter(rows)
-			if err != nil {
-				return nil, nil, err
-			}
-			rangeParams = append(rangeParams, *param)
-		}
-		if err := rows.Err(); err != nil {
-			return nil, nil, err
-		}
-		rows.Close()
 	}
 	if ((parameterType == entities.MissingType ||
 		parameterType == entities.EnumParameterType) && classID == 0) || len(enumIDs) > 0 {
-		query = queries.SelectEnumParametersByIDs(enumIDs)
-		sql, args, err := query.ToSql()
+		var err error
+		enumParams, err = loadEnumParametersByIDs(ctx, p.Pool, enumIDs)
 		if err != nil {
-			return nil, nil, err
-		}
-
-		rows, err := p.Pool.Query(ctx, sql, args...)
-		if err != nil {
-			return nil, nil, err
-		}
-		defer rows.Close()
-
-		for rows.Next() {
-			var param *entities.EnumParameter
-			param, err = scanEnumParameter(rows)
-			if err != nil {
-				return nil, nil, err
-			}
-			enumParams = append(enumParams, *param)
-		}
-		if err := rows.Err(); err != nil {
 			return nil, nil, err
 		}
 	}
 
 	return rangeParams, enumParams, nil
+}
+
+func loadRangeParametersByIDs(ctx context.Context, pool *pgxpool.Pool, rangeIDs []int64) ([]entities.RangeParameter, error) {
+	query := queries.SelectRangeParameters(rangeIDs)
+	sql, args, err := query.ToSql()
+	if err != nil {
+		return nil, err
+	}
+
+	rows, err := pool.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var rangeParams []entities.RangeParameter
+	for rows.Next() {
+		param, scanErr := scanRangeParameter(rows)
+		if scanErr != nil {
+			return nil, scanErr
+		}
+		rangeParams = append(rangeParams, *param)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return rangeParams, nil
+}
+
+func loadEnumParametersByIDs(ctx context.Context, pool *pgxpool.Pool, enumIDs []int64) ([]entities.EnumParameter, error) {
+	query := queries.SelectEnumParametersByIDs(enumIDs)
+	sql, args, err := query.ToSql()
+	if err != nil {
+		return nil, err
+	}
+
+	rows, err := pool.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var enumParams []entities.EnumParameter
+	for rows.Next() {
+		param, scanErr := scanEnumParameter(rows)
+		if scanErr != nil {
+			return nil, scanErr
+		}
+		enumParams = append(enumParams, *param)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return enumParams, nil
 }
 
 // ApplyParameters добавляет параметры к классу и распространяет наследуемые параметры в одной транзакции.

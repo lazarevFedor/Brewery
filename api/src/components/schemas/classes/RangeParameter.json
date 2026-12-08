@@ -10,7 +10,8 @@
         "field_name",
         "min_val",
         "max_val",
-        "inheritable"
+        "inheritable",
+        "price_per_unit"
       ],
       "properties": {
         "id": {
