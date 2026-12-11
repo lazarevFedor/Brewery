@@ -129,6 +129,12 @@
     "/products/{id}/materials/{material_id}": {
       "$ref": "./paths/materials/material_by_id.json"
     },
+    "/products/{template_id}/bom-positions": {
+      "$ref": "./paths/materials/template_bom_positions.json"
+    },
+    "/products/{variant_id}/specification": {
+      "$ref": "./paths/materials/variant_specification.json"
+    },
     "/materials/{material_id}/products": {
       "$ref": "./paths/materials/products_by_material.json"
     },
@@ -341,6 +347,21 @@
       "MaterialTreeNode": {
         "$ref": "./components/schemas/materials/MaterialTreeNode.json"
       },
+      "BOMPredicate": {
+        "$ref": "./components/schemas/materials/BOMPredicate.json"
+      },
+      "BOMConjunction": {
+        "$ref": "./components/schemas/materials/BOMConjunction.json"
+      },
+      "TemplateBOMPositionInput": {
+        "$ref": "./components/schemas/materials/TemplateBOMPositionInput.json"
+      },
+      "TemplateBOMPosition": {
+        "$ref": "./components/schemas/materials/TemplateBOMPosition.json"
+      },
+      "VariantSpecification": {
+        "$ref": "./components/schemas/materials/VariantSpecification.json"
+      },
       "MaterialUsage": {
         "$ref": "./components/schemas/materials/MaterialUsage.json"
       },
@@ -418,6 +439,9 @@
       }
     },
     "responses": {
+      "TemplateBOMPositions": {
+        "$ref": "./components/responses/TemplateBOMPositions.json"
+      },
       "401_unauthorized": {
         "$ref": "./components/responses/401_unauthorized.json"
       },

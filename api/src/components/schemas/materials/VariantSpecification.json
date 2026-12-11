@@ -1,0 +1,16 @@
+{
+  "type": "object",
+  "required": ["tree", "material_norms"],
+  "properties": {
+    "tree": {
+      "type": "array",
+      "description": "Дерево включённых компонентов. Количество в каждом узле задано на одну единицу его родителя.",
+      "items": { "$ref": "#/components/schemas/MaterialTreeNode" }
+    },
+    "material_norms": {
+      "type": "array",
+      "description": "Сводные нормы конечных материалов на запрошенное количество изделий. Количества перемножаются вдоль каждого пути, а расход одного материала суммируется по всем путям.",
+      "items": { "$ref": "#/components/schemas/MaterialNorm" }
+    }
+  }
+}

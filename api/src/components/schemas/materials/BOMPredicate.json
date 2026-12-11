@@ -1,0 +1,38 @@
+{
+  "description": "Сравнение сохранённого значения параметра варианта с числом или со значением перечисления.",
+  "oneOf": [
+    {
+      "title": "Числовой предикат",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["operator", "range_parameter_id", "numeric_value"],
+      "properties": {
+        "operator": { "type": "string", "enum": ["=", "<>", "<", "<=", ">", ">="] },
+        "range_parameter_id": { "type": "integer", "format": "int64", "minimum": 1 },
+        "numeric_value": {
+          "type": "number",
+          "format": "double",
+          "minimum": -99999.999,
+          "maximum": 99999.999,
+          "multipleOf": 0.001
+        }
+      }
+    },
+    {
+      "title": "Предикат перечисления",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["operator", "enum_parameter_id", "enum_value_id"],
+      "properties": {
+        "operator": { "type": "string", "enum": ["=", "<>"] },
+        "enum_parameter_id": { "type": "integer", "format": "int64", "minimum": 1 },
+        "enum_value_id": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1,
+          "description": "Идентификатор значения, принадлежащего указанному параметру перечисления."
+        }
+      }
+    }
+  ]
+}

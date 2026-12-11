@@ -1536,6 +1536,286 @@
         }
       }
     },
+    "/products/{template_id}/bom-positions": {
+      "parameters": [
+        {
+          "name": "template_id",
+          "in": "path",
+          "required": true,
+          "description": "Идентификатор изделия с типом template.",
+          "schema": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "example": 7
+        }
+      ],
+      "get": {
+        "tags": [
+          "Materials"
+        ],
+        "operationId": "getTemplateBOMPositions",
+        "summary": "Get template BOM positions",
+        "description": "Возвращает позиции шаблона с количеством на единицу родителя и группами условий для редактирования технологом.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/TemplateBOMPositions"
+          },
+          "400": {
+            "$ref": "#/components/responses/400_bad_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_not_found"
+          },
+          "422": {
+            "$ref": "#/components/responses/422_validation_error"
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Materials"
+        ],
+        "operationId": "replaceTemplateBOMPositions",
+        "summary": "Replace template BOM positions",
+        "description": "Заменяет весь набор позиций шаблона в одной транзакции. Проверяет тип изделия, компоненты, количества, доступность параметров и допустимость значений, а также отсутствие циклов в составе. Пустой массив снимает все переопределения шаблона.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TemplateBOMPositionInput"
+                }
+              },
+              "examples": {
+                "seasonal_ale": {
+                  "summary": "Заменить состав для сезонного эля",
+                  "value": [
+                    {
+                      "parent_product_id": 7,
+                      "material_id": 17,
+                      "material_amount": 2,
+                      "base": false,
+                      "groups": [
+                        {
+                          "predicates": [
+                            {
+                              "operator": "=",
+                              "range_parameter_id": 31,
+                              "numeric_value": 250
+                            },
+                            {
+                              "operator": "=",
+                              "enum_parameter_id": 12,
+                              "enum_value_id": 51
+                            }
+                          ]
+                        },
+                        {
+                          "predicates": [
+                            {
+                              "operator": "=",
+                              "range_parameter_id": 31,
+                              "numeric_value": 300
+                            },
+                            {
+                              "operator": "=",
+                              "enum_parameter_id": 12,
+                              "enum_value_id": 52
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "parent_product_id": 7,
+                      "material_id": 83,
+                      "material_amount": 10,
+                      "base": false,
+                      "groups": []
+                    }
+                  ]
+                },
+                "clear": {
+                  "summary": "Удалить все переопределения шаблона",
+                  "value": []
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/TemplateBOMPositions"
+          },
+          "400": {
+            "$ref": "#/components/responses/400_bad_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_not_found"
+          },
+          "422": {
+            "$ref": "#/components/responses/422_validation_error"
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          }
+        }
+      }
+    },
+    "/products/{variant_id}/specification": {
+      "get": {
+        "tags": [
+          "Materials"
+        ],
+        "operationId": "getVariantSpecification",
+        "summary": "Get product variant specification",
+        "description": "Рассчитывает дерево состава и сводные нормы по сохранённым параметрам варианта и текущему составу его шаблона. На каждом уровне позиции шаблона переопределяют обычную строку для той же пары «родитель и компонент» или добавляют новую пару. Каждая позиция включается один раз, если у неё нет условий или истинна хотя бы одна группа условий. Если все позиции для пары исключены, ветвь удаляется из дерева. После правки состава или правил шаблона результат для сохранённого варианта может измениться.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "variant_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор изделия с типом variant. При добавлении шаблона в заказ POST /orders/{id}/items возвращает этот идентификатор в product.id.",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            },
+            "example": 42
+          },
+          {
+            "name": "quantity",
+            "in": "query",
+            "description": "Конечное положительное количество изделий для расчёта сводных норм. Количество на единицу родителя в дереве от него не зависит.",
+            "schema": {
+              "type": "number",
+              "format": "double",
+              "minimum": 0,
+              "exclusiveMinimum": true,
+              "default": 1
+            },
+            "example": 2
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Дерево состава варианта и сводные нормы конечных материалов.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VariantSpecification"
+                },
+                "examples": {
+                  "two_batches": {
+                    "summary": "Две варки сезонного эля",
+                    "description": "В варианте 42 выполнено условие включения двух порций хмелевой смеси. На одну варку требуется 2 × 30 + 10 = 70 г Cascade. При quantity=2 сводная норма составляет 140 г.",
+                    "value": {
+                      "tree": [
+                        {
+                          "material": {
+                            "id": 17,
+                            "name": "Хмелевая смесь",
+                            "kind": "simple",
+                            "units": "порция",
+                            "price": 0,
+                            "is_purchased": false,
+                            "is_final_product": false
+                          },
+                          "material_amount": 2,
+                          "base": false,
+                          "materials": [
+                            {
+                              "material": {
+                                "id": 83,
+                                "name": "Хмель Cascade",
+                                "kind": "simple",
+                                "units": "г",
+                                "price": 0.5,
+                                "is_purchased": true,
+                                "is_final_product": false
+                              },
+                              "material_amount": 30,
+                              "base": false,
+                              "materials": []
+                            }
+                          ]
+                        },
+                        {
+                          "material": {
+                            "id": 83,
+                            "name": "Хмель Cascade",
+                            "kind": "simple",
+                            "units": "г",
+                            "price": 0.5,
+                            "is_purchased": true,
+                            "is_final_product": false
+                          },
+                          "material_amount": 10,
+                          "base": false,
+                          "materials": []
+                        }
+                      ],
+                      "material_norms": [
+                        {
+                          "material": {
+                            "id": 83,
+                            "name": "Хмель Cascade",
+                            "kind": "simple",
+                            "units": "г",
+                            "price": 0.5,
+                            "is_purchased": true,
+                            "is_final_product": false
+                          },
+                          "total_amount": 140,
+                          "total_cost": 70,
+                          "base": false
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400_bad_request"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_not_found"
+          },
+          "422": {
+            "$ref": "#/components/responses/422_validation_error"
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          }
+        }
+      }
+    },
     "/materials/{material_id}/products": {
       "get": {
         "tags": [
@@ -5074,6 +5354,187 @@
           }
         }
       },
+      "BOMPredicate": {
+        "description": "Сравнение сохранённого значения параметра варианта с числом или со значением перечисления.",
+        "oneOf": [
+          {
+            "title": "Числовой предикат",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "operator",
+              "range_parameter_id",
+              "numeric_value"
+            ],
+            "properties": {
+              "operator": {
+                "type": "string",
+                "enum": [
+                  "=",
+                  "<>",
+                  "<",
+                  "<=",
+                  ">",
+                  ">="
+                ]
+              },
+              "range_parameter_id": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 1
+              },
+              "numeric_value": {
+                "type": "number",
+                "format": "double",
+                "minimum": -99999.999,
+                "maximum": 99999.999,
+                "multipleOf": 0.001
+              }
+            }
+          },
+          {
+            "title": "Предикат перечисления",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "operator",
+              "enum_parameter_id",
+              "enum_value_id"
+            ],
+            "properties": {
+              "operator": {
+                "type": "string",
+                "enum": [
+                  "=",
+                  "<>"
+                ]
+              },
+              "enum_parameter_id": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 1
+              },
+              "enum_value_id": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 1,
+                "description": "Идентификатор значения, принадлежащего указанному параметру перечисления."
+              }
+            }
+          }
+        ]
+      },
+      "BOMConjunction": {
+        "type": "object",
+        "required": [
+          "predicates"
+        ],
+        "properties": {
+          "predicates": {
+            "type": "array",
+            "minItems": 1,
+            "description": "Предикаты группы объединяются через И. В СДНФ каждая группа охватывает все параметры функции включения этой позиции.",
+            "items": {
+              "$ref": "#/components/schemas/BOMPredicate"
+            }
+          }
+        }
+      },
+      "TemplateBOMPositionInput": {
+        "type": "object",
+        "required": [
+          "parent_product_id",
+          "material_id",
+          "material_amount",
+          "groups"
+        ],
+        "properties": {
+          "parent_product_id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "Идентификатор родительской сборки. Для позиции верхнего уровня используется ID шаблона."
+          },
+          "material_id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "Идентификатор изделия, входящего в родительскую сборку."
+          },
+          "material_amount": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "maximum": 9999999.999,
+            "multipleOf": 0.001,
+            "description": "Количество материала на одну единицу родительской сборки."
+          },
+          "base": {
+            "type": "boolean",
+            "default": false,
+            "description": "Флаг Base материала."
+          },
+          "groups": {
+            "type": "array",
+            "description": "Группы объединяются через ИЛИ. Пустой массив означает безусловное включение позиции.",
+            "items": {
+              "$ref": "#/components/schemas/BOMConjunction"
+            }
+          }
+        }
+      },
+      "TemplateBOMPosition": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/TemplateBOMPositionInput"
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "template_id",
+              "base"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 1
+              },
+              "template_id": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 1,
+                "description": "Идентификатор шаблона, которому принадлежит позиция."
+              }
+            }
+          }
+        ]
+      },
+      "VariantSpecification": {
+        "type": "object",
+        "required": [
+          "tree",
+          "material_norms"
+        ],
+        "properties": {
+          "tree": {
+            "type": "array",
+            "description": "Дерево включённых компонентов. Количество в каждом узле задано на одну единицу его родителя.",
+            "items": {
+              "$ref": "#/components/schemas/MaterialTreeNode"
+            }
+          },
+          "material_norms": {
+            "type": "array",
+            "description": "Сводные нормы конечных материалов на запрошенное количество изделий. Количества перемножаются вдоль каждого пути, а расход одного материала суммируется по всем путям.",
+            "items": {
+              "$ref": "#/components/schemas/MaterialNorm"
+            }
+          }
+        }
+      },
       "MaterialUsage": {
         "type": "object",
         "required": [
@@ -5984,6 +6445,77 @@
       }
     },
     "responses": {
+      "TemplateBOMPositions": {
+        "description": "Сохранённые позиции спецификации шаблона.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/TemplateBOMPosition"
+              }
+            },
+            "examples": {
+              "seasonal_ale": {
+                "summary": "Условная хмелевая смесь и безусловное внесение Cascade",
+                "value": [
+                  {
+                    "id": 101,
+                    "template_id": 7,
+                    "parent_product_id": 7,
+                    "material_id": 17,
+                    "material_amount": 2,
+                    "base": false,
+                    "groups": [
+                      {
+                        "predicates": [
+                          {
+                            "operator": "=",
+                            "range_parameter_id": 31,
+                            "numeric_value": 250
+                          },
+                          {
+                            "operator": "=",
+                            "enum_parameter_id": 12,
+                            "enum_value_id": 51
+                          }
+                        ]
+                      },
+                      {
+                        "predicates": [
+                          {
+                            "operator": "=",
+                            "range_parameter_id": 31,
+                            "numeric_value": 300
+                          },
+                          {
+                            "operator": "=",
+                            "enum_parameter_id": 12,
+                            "enum_value_id": 52
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": 102,
+                    "template_id": 7,
+                    "parent_product_id": 7,
+                    "material_id": 83,
+                    "material_amount": 10,
+                    "base": false,
+                    "groups": []
+                  }
+                ]
+              },
+              "empty": {
+                "summary": "У шаблона нет переопределений обычного состава",
+                "value": []
+              }
+            }
+          }
+        }
+      },
       "401_unauthorized": {
         "description": "Токен доступа отсутствует или недействителен.",
         "content": {

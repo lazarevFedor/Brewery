@@ -1,0 +1,115 @@
+{
+  "get": {
+    "tags": ["Materials"],
+    "operationId": "getVariantSpecification",
+    "summary": "Get product variant specification",
+    "description": "Рассчитывает дерево состава и сводные нормы по сохранённым параметрам варианта и текущему составу его шаблона. На каждом уровне позиции шаблона переопределяют обычную строку для той же пары «родитель и компонент» или добавляют новую пару. Каждая позиция включается один раз, если у неё нет условий или истинна хотя бы одна группа условий. Если все позиции для пары исключены, ветвь удаляется из дерева. После правки состава или правил шаблона результат для сохранённого варианта может измениться.",
+    "security": [],
+    "parameters": [
+      {
+        "name": "variant_id",
+        "in": "path",
+        "required": true,
+        "description": "Идентификатор изделия с типом variant. При добавлении шаблона в заказ POST /orders/{id}/items возвращает этот идентификатор в product.id.",
+        "schema": { "type": "integer", "format": "int64", "minimum": 1 },
+        "example": 42
+      },
+      {
+        "name": "quantity",
+        "in": "query",
+        "description": "Конечное положительное количество изделий для расчёта сводных норм. Количество на единицу родителя в дереве от него не зависит.",
+        "schema": {
+          "type": "number",
+          "format": "double",
+          "minimum": 0,
+          "exclusiveMinimum": true,
+          "default": 1
+        },
+        "example": 2
+      }
+    ],
+    "responses": {
+      "200": {
+        "description": "Дерево состава варианта и сводные нормы конечных материалов.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/VariantSpecification" },
+            "examples": {
+              "two_batches": {
+                "summary": "Две варки сезонного эля",
+                "description": "В варианте 42 выполнено условие включения двух порций хмелевой смеси. На одну варку требуется 2 × 30 + 10 = 70 г Cascade. При quantity=2 сводная норма составляет 140 г.",
+                "value": {
+                  "tree": [
+                    {
+                      "material": {
+                        "id": 17,
+                        "name": "Хмелевая смесь",
+                        "kind": "simple",
+                        "units": "порция",
+                        "price": 0,
+                        "is_purchased": false,
+                        "is_final_product": false
+                      },
+                      "material_amount": 2,
+                      "base": false,
+                      "materials": [
+                        {
+                          "material": {
+                            "id": 83,
+                            "name": "Хмель Cascade",
+                            "kind": "simple",
+                            "units": "г",
+                            "price": 0.5,
+                            "is_purchased": true,
+                            "is_final_product": false
+                          },
+                          "material_amount": 30,
+                          "base": false,
+                          "materials": []
+                        }
+                      ]
+                    },
+                    {
+                      "material": {
+                        "id": 83,
+                        "name": "Хмель Cascade",
+                        "kind": "simple",
+                        "units": "г",
+                        "price": 0.5,
+                        "is_purchased": true,
+                        "is_final_product": false
+                      },
+                      "material_amount": 10,
+                      "base": false,
+                      "materials": []
+                    }
+                  ],
+                  "material_norms": [
+                    {
+                      "material": {
+                        "id": 83,
+                        "name": "Хмель Cascade",
+                        "kind": "simple",
+                        "units": "г",
+                        "price": 0.5,
+                        "is_purchased": true,
+                        "is_final_product": false
+                      },
+                      "total_amount": 140,
+                      "total_cost": 70,
+                      "base": false
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "400": { "$ref": "#/components/responses/400_bad_request" },
+      "404": { "$ref": "#/components/responses/404_not_found" },
+      "422": { "$ref": "#/components/responses/422_validation_error" },
+      "500": { "$ref": "#/components/responses/500_internal_server_error" }
+    }
+  }
+}

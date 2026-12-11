@@ -1,0 +1,37 @@
+{
+  "type": "object",
+  "required": ["parent_product_id", "material_id", "material_amount", "groups"],
+  "properties": {
+    "parent_product_id": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 1,
+      "description": "Идентификатор родительской сборки. Для позиции верхнего уровня используется ID шаблона."
+    },
+    "material_id": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 1,
+      "description": "Идентификатор изделия, входящего в родительскую сборку."
+    },
+    "material_amount": {
+      "type": "number",
+      "format": "double",
+      "minimum": 0,
+      "exclusiveMinimum": true,
+      "maximum": 9999999.999,
+      "multipleOf": 0.001,
+      "description": "Количество материала на одну единицу родительской сборки."
+    },
+    "base": {
+      "type": "boolean",
+      "default": false,
+      "description": "Флаг Base материала."
+    },
+    "groups": {
+      "type": "array",
+      "description": "Группы объединяются через ИЛИ. Пустой массив означает безусловное включение позиции.",
+      "items": { "$ref": "#/components/schemas/BOMConjunction" }
+    }
+  }
+}

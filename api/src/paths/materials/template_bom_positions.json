@@ -1,0 +1,91 @@
+{
+  "parameters": [
+    {
+      "name": "template_id",
+      "in": "path",
+      "required": true,
+      "description": "Идентификатор изделия с типом template.",
+      "schema": { "type": "integer", "format": "int64", "minimum": 1 },
+      "example": 7
+    }
+  ],
+  "get": {
+    "tags": ["Materials"],
+    "operationId": "getTemplateBOMPositions",
+    "summary": "Get template BOM positions",
+    "description": "Возвращает позиции шаблона с количеством на единицу родителя и группами условий для редактирования технологом.",
+    "security": [{ "bearerAuth": [] }],
+    "responses": {
+      "200": { "$ref": "#/components/responses/TemplateBOMPositions" },
+      "400": { "$ref": "#/components/responses/400_bad_request" },
+      "401": { "$ref": "#/components/responses/401_unauthorized" },
+      "404": { "$ref": "#/components/responses/404_not_found" },
+      "422": { "$ref": "#/components/responses/422_validation_error" },
+      "500": { "$ref": "#/components/responses/500_internal_server_error" }
+    }
+  },
+  "put": {
+    "tags": ["Materials"],
+    "operationId": "replaceTemplateBOMPositions",
+    "summary": "Replace template BOM positions",
+    "description": "Заменяет весь набор позиций шаблона в одной транзакции. Проверяет тип изделия, компоненты, количества, доступность параметров и допустимость значений, а также отсутствие циклов в составе. Пустой массив снимает все переопределения шаблона.",
+    "security": [{ "bearerAuth": [] }],
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/TemplateBOMPositionInput" }
+          },
+          "examples": {
+            "seasonal_ale": {
+              "summary": "Заменить состав для сезонного эля",
+              "value": [
+                {
+                  "parent_product_id": 7,
+                  "material_id": 17,
+                  "material_amount": 2,
+                  "base": false,
+                  "groups": [
+                    {
+                      "predicates": [
+                        { "operator": "=", "range_parameter_id": 31, "numeric_value": 250 },
+                        { "operator": "=", "enum_parameter_id": 12, "enum_value_id": 51 }
+                      ]
+                    },
+                    {
+                      "predicates": [
+                        { "operator": "=", "range_parameter_id": 31, "numeric_value": 300 },
+                        { "operator": "=", "enum_parameter_id": 12, "enum_value_id": 52 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "parent_product_id": 7,
+                  "material_id": 83,
+                  "material_amount": 10,
+                  "base": false,
+                  "groups": []
+                }
+              ]
+            },
+            "clear": {
+              "summary": "Удалить все переопределения шаблона",
+              "value": []
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": { "$ref": "#/components/responses/TemplateBOMPositions" },
+      "400": { "$ref": "#/components/responses/400_bad_request" },
+      "401": { "$ref": "#/components/responses/401_unauthorized" },
+      "404": { "$ref": "#/components/responses/404_not_found" },
+      "422": { "$ref": "#/components/responses/422_validation_error" },
+      "500": { "$ref": "#/components/responses/500_internal_server_error" }
+    }
+  }
+}

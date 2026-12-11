@@ -1,0 +1,53 @@
+{
+  "description": "Сохранённые позиции спецификации шаблона.",
+  "content": {
+    "application/json": {
+      "schema": {
+        "type": "array",
+        "items": { "$ref": "#/components/schemas/TemplateBOMPosition" }
+      },
+      "examples": {
+        "seasonal_ale": {
+          "summary": "Условная хмелевая смесь и безусловное внесение Cascade",
+          "value": [
+            {
+              "id": 101,
+              "template_id": 7,
+              "parent_product_id": 7,
+              "material_id": 17,
+              "material_amount": 2,
+              "base": false,
+              "groups": [
+                {
+                  "predicates": [
+                    { "operator": "=", "range_parameter_id": 31, "numeric_value": 250 },
+                    { "operator": "=", "enum_parameter_id": 12, "enum_value_id": 51 }
+                  ]
+                },
+                {
+                  "predicates": [
+                    { "operator": "=", "range_parameter_id": 31, "numeric_value": 300 },
+                    { "operator": "=", "enum_parameter_id": 12, "enum_value_id": 52 }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": 102,
+              "template_id": 7,
+              "parent_product_id": 7,
+              "material_id": 83,
+              "material_amount": 10,
+              "base": false,
+              "groups": []
+            }
+          ]
+        },
+        "empty": {
+          "summary": "У шаблона нет переопределений обычного состава",
+          "value": []
+        }
+      }
+    }
+  }
+}
