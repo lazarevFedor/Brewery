@@ -28,7 +28,7 @@
     "tags": ["Materials"],
     "operationId": "replaceTemplateBOMPositions",
     "summary": "Replace template BOM positions",
-    "description": "Заменяет весь набор позиций шаблона в одной транзакции. Проверяет тип изделия, компоненты, количества, доступность параметров и допустимость значений, а также отсутствие циклов в составе. Пустой массив снимает все переопределения шаблона.",
+    "description": "Заменяет весь набор позиций шаблона в одной транзакции. Проверяет тип изделия, компоненты, количества, доступность параметров, допустимость значений и отсутствие циклов в составе. Для каждой позиции проверяет, что все группы используют одинаковый набор параметров. Пустой массив снимает все переопределения шаблона.",
     "security": [{ "bearerAuth": [] }],
     "requestBody": {
       "required": true,
@@ -84,7 +84,18 @@
       "400": { "$ref": "#/components/responses/400_bad_request" },
       "401": { "$ref": "#/components/responses/401_unauthorized" },
       "404": { "$ref": "#/components/responses/404_not_found" },
-      "422": { "$ref": "#/components/responses/422_validation_error" },
+      "422": {
+        "description": "Ошибка проверки шаблона или его позиций. Например, группы одной позиции используют разные наборы параметров.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ErrorResponse" },
+            "example": {
+              "error": "VALIDATION_ERROR",
+              "message": "All condition groups of a BOM position must use the same set of parameters"
+            }
+          }
+        }
+      },
       "500": { "$ref": "#/components/responses/500_internal_server_error" }
     }
   }
