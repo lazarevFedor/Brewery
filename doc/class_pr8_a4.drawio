@@ -1,11 +1,11 @@
-<mxfile host="drawio-plugin" modified="2026-12-12T14:25:09.906Z" agent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36" etag="fQ51Ic0w7f500d4x67bI" version="22.1.22" type="embed">
-  <diagram id="entities-uml" name="Заказы, конфигурация и ограничения">
-    <mxGraphModel dx="759" dy="662" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1135" pageHeight="1600" math="0" shadow="0">
+<mxfile host="drawio-plugin" modified="2026-12-12T15:03:57.771Z" agent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36" etag="xofD9wKudFIyVNT4K12q" version="22.1.22" type="embed">
+  <diagram id="entities-uml" name="Спецификация варианта исполнения">
+    <mxGraphModel dx="914" dy="662" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1135" pageHeight="1600" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
         <mxCell id="Product" value="Product" style="swimlane;shape=swimlane;html=0;horizontal=1;startSize=30;rounded=0;collapsible=0;container=1;recursiveResize=0;fillColor=#dbeafe;swimlaneFillColor=#ffffff;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=18;fontStyle=1;align=center;" parent="1" vertex="1">
-          <mxGeometry x="505" y="400" width="325" height="382" as="geometry" />
+          <mxGeometry x="405" y="70" width="325" height="402" as="geometry" />
         </mxCell>
         <mxCell id="Product-attributes" value="+ ID: int64&#xa;+ Name: string&#xa;+ Kind: ProductKind&#xa;+ TemplateID: *int64&#xa;+ BaseID: int64&#xa;+ ProdClass: Class&#xa;+ Price: float64&#xa;+ Parameters: map[string]any&#xa;+ ConfigurableParameters:&#xa;        map[string]&#xa;        ConfigurableParameterSpec&#xa;+ Units: string&#xa;+ Amount: float32&#xa;+ IsPurchased: bool&#xa;+ IsFinalProduct: bool" style="text;strokeColor=none;fillColor=none;html=0;align=left;verticalAlign=top;spacing=0;spacingLeft=12;spacingTop=6;overflow=hidden;whiteSpace=nowrap;fontColor=#0f172a;fontFamily=Courier New;fontSize=15;" parent="Product" connectable="0" vertex="1">
           <mxGeometry y="30" width="325" height="282" as="geometry" />
@@ -13,198 +13,364 @@
         <mxCell id="Product-method-separator" value="" style="line;shape=line;strokeColor=#3b82f6;" parent="Product" connectable="0" vertex="1">
           <mxGeometry y="312" width="325" height="1" as="geometry" />
         </mxCell>
-        <mxCell id="Product-methods" value="+ CanBeOrdered()&#xa;+ CreateVariant()&#xa;+ CheckConstraints()" style="text;strokeColor=none;fillColor=none;html=0;align=left;verticalAlign=top;spacing=0;spacingLeft=12;spacingTop=6;overflow=hidden;whiteSpace=nowrap;fontColor=#0f172a;fontFamily=Courier New;fontSize=15;" parent="Product" connectable="0" vertex="1">
-          <mxGeometry y="314" width="325" height="68" as="geometry" />
+        <mxCell id="Product-methods" value="+ CanBeOrdered()&#xa;+ CreateVariant()&#xa;+ CheckConstraints()&#xa;+ GetVariantSpecification()" style="text;strokeColor=none;fillColor=none;html=0;align=left;verticalAlign=top;spacing=0;spacingLeft=12;spacingTop=6;overflow=hidden;whiteSpace=nowrap;fontColor=#0f172a;fontFamily=Courier New;fontSize=15;" parent="Product" connectable="0" vertex="1">
+          <mxGeometry y="314" width="325" height="88" as="geometry" />
         </mxCell>
         <mxCell id="Spec" value="TemplateConfigurableParameters" style="swimlane;shape=swimlane;html=0;horizontal=1;startSize=30;rounded=0;collapsible=0;container=1;recursiveResize=0;fillColor=#dbeafe;swimlaneFillColor=#ffffff;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=18;fontStyle=1;align=center;" parent="1" vertex="1">
-          <mxGeometry x="450" y="870" width="295" height="68" as="geometry" />
+          <mxGeometry x="45" y="938" width="305" height="68" as="geometry" />
         </mxCell>
         <mxCell id="Spec-attributes" value="+ Required: bool" style="text;strokeColor=none;fillColor=none;html=0;align=left;verticalAlign=top;spacing=0;spacingLeft=12;spacingTop=6;overflow=hidden;whiteSpace=nowrap;fontColor=#0f172a;fontFamily=Courier New;fontSize=15;" parent="Spec" connectable="0" vertex="1">
-          <mxGeometry y="30" width="285" height="30" as="geometry" />
+          <mxGeometry y="30" width="305" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="EnumClass" value="«enumeration»&#xa;EnumParameter" style="swimlane;shape=swimlane;html=0;horizontal=1;startSize=40;rounded=0;collapsible=0;container=1;recursiveResize=0;fillColor=#dcfce7;swimlaneFillColor=#ffffff;strokeColor=#16a34a;fontColor=#0f172a;fontSize=18;fontStyle=1;align=center;" parent="1" vertex="1">
-          <mxGeometry x="40" y="1270" width="240" height="134" as="geometry" />
+        <mxCell id="EnumClass" value="«enumeration»&#xa;EnumParameter" style="swimlane;shape=swimlane;html=0;horizontal=1;startSize=48;rounded=0;collapsible=0;container=1;recursiveResize=0;fillColor=#dcfce7;swimlaneFillColor=#ffffff;strokeColor=#16a34a;fontColor=#0f172a;fontSize=18;fontStyle=1;align=center;" parent="1" vertex="1">
+          <mxGeometry x="45" y="1290" width="240" height="152" as="geometry" />
         </mxCell>
         <mxCell id="EnumClass-attributes" value="+ ID: int&#xa;+ Type: string&#xa;+ FieldName: string&#xa;+ Unit: string&#xa;+ Inheritable: bool" style="text;strokeColor=none;fillColor=none;html=0;align=left;verticalAlign=top;spacing=0;spacingLeft=12;spacingTop=6;overflow=hidden;whiteSpace=nowrap;fontColor=#0f172a;fontFamily=Courier New;fontSize=15;" parent="EnumClass" connectable="0" vertex="1">
-          <mxGeometry y="30" width="240" height="102" as="geometry" />
+          <mxGeometry y="48" width="240" height="102" as="geometry" />
         </mxCell>
         <mxCell id="RangeParameter" value="RangeParameter" style="swimlane;shape=swimlane;html=0;horizontal=1;startSize=30;rounded=0;collapsible=0;container=1;recursiveResize=0;fillColor=#dcfce7;swimlaneFillColor=#ffffff;strokeColor=#16a34a;fontColor=#0f172a;fontSize=18;fontStyle=1;align=center;" parent="1" vertex="1">
-          <mxGeometry x="460" y="1270" width="265" height="170" as="geometry" />
+          <mxGeometry x="440" y="1290" width="265" height="170" as="geometry" />
         </mxCell>
         <mxCell id="RangeParameter-attributes" value="+ ID: int64&#xa;+ MinValue: float&#xa;+ MaxValue: float&#xa;+ FieldName: string&#xa;+ Inheritable: bool&#xa;+ Unit: string&#xa;+ PricePerUnit: float64" style="text;strokeColor=none;fillColor=none;html=0;align=left;verticalAlign=top;spacing=0;spacingLeft=12;spacingTop=6;overflow=hidden;whiteSpace=nowrap;fontColor=#0f172a;fontFamily=Courier New;fontSize=15;" parent="RangeParameter" connectable="0" vertex="1">
           <mxGeometry y="30" width="265" height="138" as="geometry" />
         </mxCell>
         <mxCell id="EnumValue" value="EnumValue" style="swimlane;shape=swimlane;html=0;horizontal=1;startSize=30;rounded=0;collapsible=0;container=1;recursiveResize=0;fillColor=#dcfce7;swimlaneFillColor=#ffffff;strokeColor=#16a34a;fontColor=#0f172a;fontSize=18;fontStyle=1;align=center;" parent="1" vertex="1">
-          <mxGeometry x="845" y="1270" width="250" height="152" as="geometry" />
+          <mxGeometry x="845" y="1290" width="250" height="152" as="geometry" />
         </mxCell>
         <mxCell id="EnumValue-attributes" value="+ ID: int&#xa;+ EnumClassID: int&#xa;+ Value: any&#xa;+ ValueType: EnumType&#xa;+ Position: int&#xa;+ Price: float64" style="text;strokeColor=none;fillColor=none;html=0;align=left;verticalAlign=top;spacing=0;spacingLeft=12;spacingTop=6;overflow=hidden;whiteSpace=nowrap;fontColor=#0f172a;fontFamily=Courier New;fontSize=15;" parent="EnumValue" connectable="0" vertex="1">
           <mxGeometry y="30" width="250" height="120" as="geometry" />
         </mxCell>
-        <mxCell id="product-template" value="" style="noEdgeStyle=1;html=0;rounded=0;strokeColor=#475569;strokeWidth=1.6;startArrow=none;endArrow=open;endFill=0;exitX=1.0;exitY=0.117801;entryX=1.0;entryY=0.39267;exitPerimeter=0;entryPerimeter=0;" parent="1" source="Product" target="Product" edge="1">
+        <mxCell id="product-template" value="" style="noEdgeStyle=1;html=0;rounded=0;strokeColor=#475569;strokeWidth=1.6;startArrow=none;startFill=0;startSize=15;endArrow=open;endFill=0;endSize=12;exitX=1.0;exitY=0.16169154;entryX=1.0;entryY=0.42288557;exitPerimeter=0;entryPerimeter=0;" parent="1" source="Product" target="Product" edge="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="888" y="445" />
-              <mxPoint x="888" y="550" />
+              <mxPoint x="788" y="135" />
+              <mxPoint x="788" y="240" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="NGegBNrzen7TW_4HFldv-7" value="0..*" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;inheritText=fontFamily,fontColor,fontStyle,textOpacity,labelBorderColor,labelBorderWidth,labelBackgroundColor,defaultLabelBackgroundColor,labelPadding;fontSize=20;" parent="product-template" connectable="0" vertex="1">
+        <mxCell id="NGegBNrzen7TW_4HFldv-7" value="0..*" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=18;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="product-template" connectable="0" vertex="1">
           <mxGeometry x="-1" relative="1" as="geometry">
-            <mxPoint x="30" y="-15" as="offset" />
+            <mxPoint x="27" y="-18" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="NGegBNrzen7TW_4HFldv-29" value="0..1" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=20;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="product-template" connectable="0" vertex="1">
+        <mxCell id="NGegBNrzen7TW_4HFldv-29" value="0..1" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=18;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="product-template" connectable="0" vertex="1">
           <mxGeometry x="1" relative="1" as="geometry">
-            <mxPoint x="30" y="10" as="offset" />
+            <mxPoint x="27" y="17" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="product-template-role" value="вариант создан&#xa;по шаблону · TemplateID" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=14;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="product-template" connectable="0" vertex="1">
+        <mxCell id="product-template-role" value="вариант создан&#xa;по шаблону · TemplateID" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=15;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="product-template" connectable="0" vertex="1">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="104" as="offset" />
+            <mxPoint x="101" y="0.5" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="product-base" value="" style="noEdgeStyle=1;html=0;rounded=0;strokeColor=#475569;strokeWidth=1.6;startArrow=none;endArrow=open;endFill=0;exitX=1.0;exitY=0.602094;entryX=1.0;entryY=0.876963;exitPerimeter=0;entryPerimeter=0;" parent="1" source="Product" target="Product" edge="1">
+        <mxCell id="product-base" value="" style="noEdgeStyle=1;html=0;rounded=0;strokeColor=#475569;strokeWidth=1.6;startArrow=none;startFill=0;startSize=15;endArrow=open;endFill=0;endSize=12;exitX=1.0;exitY=0.62189055;entryX=1.0;entryY=0.88308458;exitPerimeter=0;entryPerimeter=0;" parent="1" source="Product" target="Product" edge="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="888" y="630" />
-              <mxPoint x="888" y="735" />
+              <mxPoint x="788" y="320" />
+              <mxPoint x="788" y="425" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="NGegBNrzen7TW_4HFldv-8" value="0..*" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;inheritText=fontFamily,fontColor,fontStyle,textOpacity,labelBorderColor,labelBorderWidth,labelBackgroundColor,defaultLabelBackgroundColor,labelPadding;fontSize=20;" parent="product-base" connectable="0" vertex="1">
+        <mxCell id="NGegBNrzen7TW_4HFldv-8" value="0..*" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=18;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="product-base" connectable="0" vertex="1">
           <mxGeometry x="-1" relative="1" as="geometry">
-            <mxPoint x="30" y="-20" as="offset" />
+            <mxPoint x="27" y="-18" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="NGegBNrzen7TW_4HFldv-28" value="0..1" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=20;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="product-base" connectable="0" vertex="1">
+        <mxCell id="NGegBNrzen7TW_4HFldv-28" value="0..1" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=18;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="product-base" connectable="0" vertex="1">
           <mxGeometry x="1" relative="1" as="geometry">
-            <mxPoint x="30" y="15" as="offset" />
+            <mxPoint x="27" y="17" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="product-base-role" value="модификация базового&#xa;изделия · BaseID" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=14;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="product-base" connectable="0" vertex="1">
+        <mxCell id="product-base-role" value="модификация базового&#xa;изделия · BaseID" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=15;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="product-base" connectable="0" vertex="1">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="104" as="offset" />
+            <mxPoint x="101" y="0.5" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="product-spec" value="" style="noEdgeStyle=1;html=0;rounded=0;strokeColor=#475569;strokeWidth=1.6;startArrow=diamondThin;startFill=1;startSize=15;endArrow=none;exitX=0.283077;exitY=1.0;entryX=0.498246;entryY=0.0;exitPerimeter=0;entryPerimeter=0;" parent="1" source="Product" target="Spec" edge="1">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="NGegBNrzen7TW_4HFldv-20" value="1" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=20;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="product-spec" connectable="0" vertex="1">
-          <mxGeometry x="-1" relative="1" as="geometry">
-            <mxPoint x="-27" y="18" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="product-spec-dst" value="0..*" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=20;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="product-spec" connectable="0" vertex="1">
-          <mxGeometry x="1" relative="1" as="geometry">
-            <mxPoint x="-17" y="-20" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="product-spec-role" value="поля шаблона" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=14;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="product-spec" connectable="0" vertex="1">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="61" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="spec-enum" value="" style="html=0;rounded=0;strokeColor=#475569;strokeWidth=1.6;startArrow=none;endArrow=none;exitX=0.059649;exitY=1.0;entryX=0.883333;entryY=0.0;exitPerimeter=0;entryPerimeter=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="Spec" target="EnumClass" edge="1">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="NGegBNrzen7TW_4HFldv-11" value="0..*" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;inheritText=fontFamily,fontColor,fontStyle,textOpacity,labelBorderColor,labelBorderWidth,labelBackgroundColor,defaultLabelBackgroundColor,labelPadding;fontSize=20;" parent="spec-enum" connectable="0" vertex="1">
-          <mxGeometry x="-1" relative="1" as="geometry">
-            <mxPoint x="28" y="22" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="NGegBNrzen7TW_4HFldv-27" value="0..1" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=20;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="spec-enum" connectable="0" vertex="1">
-          <mxGeometry x="1" relative="1" as="geometry">
-            <mxPoint x="28" y="-20" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="spec-range" value="" style="noEdgeStyle=1;html=0;rounded=0;strokeColor=#475569;strokeWidth=1.6;startArrow=none;endArrow=none;exitX=0.631579;exitY=1.0;entryX=0.660377;entryY=0.0;exitPerimeter=0;entryPerimeter=0;" parent="1" source="Spec" target="RangeParameter" edge="1">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="NGegBNrzen7TW_4HFldv-12" value="0..*" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;inheritText=fontFamily,fontColor,fontStyle,textOpacity,labelBorderColor,labelBorderWidth,labelBackgroundColor,defaultLabelBackgroundColor,labelPadding;fontSize=20;" parent="spec-range" connectable="0" vertex="1">
-          <mxGeometry x="-1" relative="1" as="geometry">
-            <mxPoint x="25" y="22" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="NGegBNrzen7TW_4HFldv-24" value="0..1" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=20;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="spec-range" connectable="0" vertex="1">
-          <mxGeometry x="1" relative="1" as="geometry">
-            <mxPoint x="-27" y="-20" as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="enum-values" value="" style="noEdgeStyle=1;html=0;rounded=0;strokeColor=#475569;strokeWidth=1.6;startArrow=diamondThin;startFill=0;startSize=15;endArrow=none;exitX=0.5;exitY=1.0;entryX=0.5;entryY=1.0;exitPerimeter=0;entryPerimeter=0;" parent="1" source="EnumClass" target="EnumValue" edge="1">
+        <mxCell id="product-spec" value="" style="noEdgeStyle=1;html=0;rounded=0;strokeColor=#475569;strokeWidth=1.6;startArrow=diamondThin;startFill=1;startSize=15;endArrow=none;endFill=0;endSize=12;exitX=0.11692308;exitY=1.0;entryX=0.4852459;entryY=0.0;exitPerimeter=0;entryPerimeter=0;" parent="1" source="Product" target="Spec" edge="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="160" y="1515" />
-              <mxPoint x="970" y="1515" />
+              <mxPoint x="443" y="890" />
+              <mxPoint x="193" y="890" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="NGegBNrzen7TW_4HFldv-23" value="1" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=25;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="enum-values" connectable="0" vertex="1">
+        <mxCell id="NGegBNrzen7TW_4HFldv-20" value="1" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=18;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="product-spec" connectable="0" vertex="1">
           <mxGeometry x="-1" relative="1" as="geometry">
-            <mxPoint x="20" y="22" as="offset" />
+            <mxPoint x="-21" y="21" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="NGegBNrzen7TW_4HFldv-15" value="0..*" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;inheritText=fontFamily,fontColor,fontStyle,textOpacity,labelBorderColor,labelBorderWidth,labelBackgroundColor,defaultLabelBackgroundColor,labelPadding;fontSize=20;" parent="enum-values" connectable="0" vertex="1">
+        <mxCell id="product-spec-dst" value="0..*" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=18;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="product-spec" connectable="0" vertex="1">
           <mxGeometry x="1" relative="1" as="geometry">
-            <mxPoint x="30" y="18" as="offset" />
+            <mxPoint x="25" y="-20" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="enum-values-role" value="допустимые значения" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=14;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="enum-values" connectable="0" vertex="1">
+        <mxCell id="product-spec-role" value="поля шаблона" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=15;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="product-spec" connectable="0" vertex="1">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="9" y="-17" as="offset" />
+            <mxPoint x="-130" y="43" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="2" value="Material" style="swimlane;html=0;startSize=44;horizontal=1;rounded=0;collapsible=0;container=1;recursiveResize=0;fillColor=#dbeafe;swimlaneFillColor=#ffffff;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=18;fontStyle=1;align=center;whiteSpace=wrap;" vertex="1" parent="1">
-          <mxGeometry x="60" y="700" width="350" height="250" as="geometry" />
+        <mxCell id="spec-enum" value="" style="noEdgeStyle=1;html=0;rounded=0;strokeColor=#475569;strokeWidth=1.6;startArrow=none;startFill=0;startSize=15;endArrow=none;endFill=0;endSize=12;exitX=0.22622951;exitY=1.0;entryX=0.2875;entryY=0.0;exitPerimeter=0;entryPerimeter=0;" parent="1" source="Spec" target="EnumClass" edge="1">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="3" value="+ MaterialID: int64&#xa;+ ProductID: int64&#xa;+ MaterialAmount: float32&#xa;+ Base: bool" style="text;html=0;align=left;verticalAlign=top;spacingLeft=14;spacingTop=8;fontFamily=Courier New;fontSize=15;fontColor=#0f172a;whiteSpace=wrap;overflow=hidden;" vertex="1" parent="2">
+        <mxCell id="NGegBNrzen7TW_4HFldv-11" value="0..*" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=18;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="spec-enum" connectable="0" vertex="1">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="-25" y="20" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="NGegBNrzen7TW_4HFldv-27" value="0..1" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=18;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="spec-enum" connectable="0" vertex="1">
+          <mxGeometry x="1" relative="1" as="geometry">
+            <mxPoint x="-26" y="-20" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="spec-range" value="" style="noEdgeStyle=1;html=0;rounded=0;strokeColor=#475569;strokeWidth=1.6;startArrow=none;startFill=0;startSize=15;endArrow=none;endFill=0;endSize=12;exitX=0.7704918;exitY=1.0;entryX=0.18113208;entryY=0.0;exitPerimeter=0;entryPerimeter=0;" parent="1" source="Spec" target="RangeParameter" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="280" y="1227" />
+              <mxPoint x="488" y="1227" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="NGegBNrzen7TW_4HFldv-12" value="0..*" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=18;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="spec-range" connectable="0" vertex="1">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="-27" y="20" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="NGegBNrzen7TW_4HFldv-24" value="0..1" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=18;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="spec-range" connectable="0" vertex="1">
+          <mxGeometry x="1" relative="1" as="geometry">
+            <mxPoint x="-26" y="-20" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="enum-values" value="" style="noEdgeStyle=1;html=0;rounded=0;strokeColor=#475569;strokeWidth=1.6;startArrow=diamondThin;startFill=0;startSize=15;endArrow=none;endFill=0;endSize=12;exitX=0.5;exitY=1.0;entryX=0.5;entryY=1.0;exitPerimeter=0;entryPerimeter=0;" parent="1" source="EnumClass" target="EnumValue" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="165" y="1520" />
+              <mxPoint x="970" y="1520" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="NGegBNrzen7TW_4HFldv-23" value="1" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=18;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="enum-values" connectable="0" vertex="1">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="20" y="21" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="NGegBNrzen7TW_4HFldv-15" value="0..*" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=18;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="enum-values" connectable="0" vertex="1">
+          <mxGeometry x="1" relative="1" as="geometry">
+            <mxPoint x="28" y="21" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="enum-values-role" value="допустимые значения" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=15;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="enum-values" connectable="0" vertex="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="0.5" y="-18" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="2" value="Material" style="swimlane;html=0;startSize=44;horizontal=1;rounded=0;collapsible=0;container=1;recursiveResize=0;fillColor=#dbeafe;swimlaneFillColor=#ffffff;strokeColor=#3b82f6;fontColor=#0f172a;fontSize=18;fontStyle=1;align=center;whiteSpace=wrap;" parent="1" vertex="1">
+          <mxGeometry x="45" y="587" width="350" height="250" as="geometry" />
+        </mxCell>
+        <mxCell id="3" value="+ MaterialID: int64&#xa;+ ProductID: int64&#xa;+ MaterialAmount: float32&#xa;+ Base: bool" style="text;html=0;align=left;verticalAlign=top;spacingLeft=14;spacingTop=8;fontFamily=Courier New;fontSize=15;fontColor=#0f172a;whiteSpace=wrap;overflow=hidden;" parent="2" vertex="1">
           <mxGeometry y="44" width="350" height="96" as="geometry" />
         </mxCell>
-        <mxCell id="4" value="" style="line;strokeColor=#3b82f6;" vertex="1" parent="2">
+        <mxCell id="4" value="" style="line;strokeColor=#3b82f6;" parent="2" vertex="1">
           <mxGeometry y="139" width="350" height="1" as="geometry" />
         </mxCell>
-        <mxCell id="5" value="+ Add()&#xa;+ Get()&#xa;+ Update()&#xa;+ Remove()&#xa;+ CalculateNorms()" style="text;html=0;align=left;verticalAlign=top;spacingLeft=14;spacingTop=8;fontFamily=Courier New;fontSize=15;fontColor=#0f172a;whiteSpace=wrap;overflow=hidden;" vertex="1" parent="2">
+        <mxCell id="5" value="+ Add()&#xa;+ Get()&#xa;+ Update()&#xa;+ Remove()&#xa;+ CalculateNorms()" style="text;html=0;align=left;verticalAlign=top;spacingLeft=14;spacingTop=8;fontFamily=Courier New;fontSize=15;fontColor=#0f172a;whiteSpace=wrap;overflow=hidden;" parent="2" vertex="1">
           <mxGeometry y="140" width="350" height="110" as="geometry" />
         </mxCell>
-        <mxCell id="6" value="" style="endArrow=open;endFill=1;endSize=12;html=1;rounded=0;exitX=0.75;exitY=0;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="2" target="Product">
-          <mxGeometry width="160" relative="1" as="geometry">
-            <mxPoint x="310" y="689" as="sourcePoint" />
-            <mxPoint x="492.5" y="580" as="targetPoint" />
+        <mxCell id="6" value="" style="noEdgeStyle=1;html=0;rounded=0;strokeColor=#475569;strokeWidth=1.6;startArrow=none;startFill=0;startSize=15;endArrow=open;endFill=0;endSize=12;exitX=0.71428571;exitY=0.0;entryX=0.0;entryY=0.73383085;exitPerimeter=0;entryPerimeter=0;" parent="1" source="2" target="Product" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="295" y="365" />
+            </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="7" value="ссылается на компонент" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=14;" vertex="1" connectable="0" parent="6">
-          <mxGeometry x="0.3455" y="-5" relative="1" as="geometry">
-            <mxPoint x="-28" y="19" as="offset" />
+        <mxCell id="7" value="ссылается на&#xa;компонент" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=15;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="6" vertex="1" connectable="0">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-72" y="49" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="8" value="0..*" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=20;" vertex="1" connectable="0" parent="6">
-          <mxGeometry x="-0.7636" y="-2" relative="1" as="geometry">
-            <mxPoint x="1" as="offset" />
+        <mxCell id="8" value="0..*" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=18;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="6" vertex="1" connectable="0">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="-25" y="-21" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="9" value="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=20;" vertex="1" connectable="0" parent="6">
-          <mxGeometry x="0.6636" y="-1" relative="1" as="geometry">
-            <mxPoint x="1" as="offset" />
+        <mxCell id="9" value="1" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=18;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="6" vertex="1" connectable="0">
+          <mxGeometry x="1" relative="1" as="geometry">
+            <mxPoint x="-20" y="-18" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="10" value="" style="endArrow=open;endFill=1;endSize=12;html=1;rounded=0;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0;entryY=0.25;entryDx=0;entryDy=0;" edge="1" parent="1" source="2" target="Product">
-          <mxGeometry width="160" relative="1" as="geometry">
-            <mxPoint x="420" y="696" as="sourcePoint" />
-            <mxPoint x="420.5" y="486" as="targetPoint" />
+        <mxCell id="10" value="" style="noEdgeStyle=1;html=0;rounded=0;strokeColor=#475569;strokeWidth=1.6;startArrow=none;startFill=0;startSize=15;endArrow=open;endFill=0;endSize=12;exitX=0.24285714;exitY=0.0;entryX=0.0;entryY=0.38557214;exitPerimeter=0;entryPerimeter=0;" parent="1" source="2" target="Product" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="130" y="225" />
+            </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="11" value="&amp;nbsp;0..*" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=20;" vertex="1" connectable="0" parent="10">
-          <mxGeometry x="-0.7818" y="1" relative="1" as="geometry">
-            <mxPoint x="1" as="offset" />
+        <mxCell id="11" value="0..*" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=18;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="10" vertex="1" connectable="0">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="-27" y="-21" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="12" value="относится к изделию" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=14;" vertex="1" connectable="0" parent="10">
-          <mxGeometry y="1" relative="1" as="geometry">
-            <mxPoint x="1" as="offset" />
+        <mxCell id="12" value="относится к изделию" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=15;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="10" vertex="1" connectable="0">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="135" y="-62.5" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="13" value="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=20;" vertex="1" connectable="0" parent="10">
-          <mxGeometry x="0.6909" y="2" relative="1" as="geometry">
-            <mxPoint x="1" as="offset" />
+        <mxCell id="13" value="1" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=18;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="10" vertex="1" connectable="0">
+          <mxGeometry x="1" relative="1" as="geometry">
+            <mxPoint x="-20" y="-18" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="16" value="BOMPredicate" style="swimlane;html=0;startSize=37;horizontal=1;rounded=0;collapsible=0;container=1;recursiveResize=0;fillColor=#f8cecc;swimlaneFillColor=#ffffff;strokeColor=#b85450;fontSize=18;fontStyle=1;align=center;whiteSpace=wrap;fontColor=#0f172a;" parent="1" vertex="1">
+          <mxGeometry x="625" y="925" width="425" height="204" as="geometry" />
+        </mxCell>
+        <mxCell id="17" value="+ PositionID: int64 {id}&#xa;+ GroupNo: int {id}&#xa;+ PredicateNo: int {id}&#xa;+ Operator: string&#xa;+ RangeParameterID: *int64&#xa;+ NumericValue: *float64&#xa;+ EnumParameterID: *int64&#xa;+ EnumValueID: *int64" style="text;html=0;align=left;verticalAlign=top;spacingLeft=14;spacingTop=8;fontFamily=Courier New;fontSize=15;fontColor=#0f172a;whiteSpace=wrap;overflow=hidden;" parent="16" vertex="1">
+          <mxGeometry y="37" width="425" height="165" as="geometry" />
+        </mxCell>
+        <mxCell id="20" value="TemplateBOMPosition" style="swimlane;html=0;startSize=37;horizontal=1;rounded=0;collapsible=0;container=1;recursiveResize=0;fillColor=#f8cecc;swimlaneFillColor=#ffffff;strokeColor=#b85450;fontSize=18;fontStyle=1;align=center;whiteSpace=wrap;fontColor=#0f172a;" parent="1" vertex="1">
+          <mxGeometry x="620" y="635" width="430" height="214" as="geometry" />
+        </mxCell>
+        <mxCell id="21" value="+ ID: int64 {id}&#xa;+ TemplateID: int64&#xa;+ ProductID: int64&#xa;+ MaterialID: int64&#xa;+ MaterialAmount: float64&#xa;+ Base: bool" style="text;html=0;align=left;verticalAlign=top;spacingLeft=14;spacingTop=8;fontFamily=Courier New;fontSize=15;fontColor=#0f172a;whiteSpace=wrap;overflow=hidden;" parent="20" vertex="1">
+          <mxGeometry y="37" width="430" height="126" as="geometry" />
+        </mxCell>
+        <mxCell id="bom-position-method-separator" value="" style="line;shape=line;strokeColor=#b85450;" parent="20" connectable="0" vertex="1">
+          <mxGeometry y="163" width="430" height="1" as="geometry" />
+        </mxCell>
+        <mxCell id="bom-position-methods" value="+ GetTemplateBOMPositions()&#xa;+ ReplaceTemplateBOMPositions()" style="text;strokeColor=none;fillColor=none;html=0;align=left;verticalAlign=top;spacing=0;spacingLeft=14;spacingTop=6;overflow=hidden;whiteSpace=nowrap;fontColor=#0f172a;fontFamily=Courier New;fontSize=15;" parent="20" connectable="0" vertex="1">
+          <mxGeometry y="165" width="430" height="49" as="geometry" />
+        </mxCell>
+        <mxCell id="bom-template-position" value="" style="noEdgeStyle=1;html=0;rounded=0;strokeColor=#475569;strokeWidth=1.6;startArrow=diamondThin;startFill=1;startSize=15;endArrow=none;endFill=0;endSize=12;exitX=0.84615385;exitY=1.0;entryX=0.80232558;entryY=0.0;exitPerimeter=0;entryPerimeter=0;" parent="1" source="Product" target="20" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="680" y="510" />
+              <mxPoint x="965" y="510" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="bom-template-position-product" value="1" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=18;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="bom-template-position" connectable="0" vertex="1">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="19" y="18" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="bom-template-position-position" value="0..*" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=18;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="bom-template-position" connectable="0" vertex="1">
+          <mxGeometry x="1" relative="1" as="geometry">
+            <mxPoint x="27" y="-22" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="bom-template-position-role" value="шаблон-владелец" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=15;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="bom-template-position" connectable="0" vertex="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-38.5" y="-15" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="bom-parent-position" value="" style="noEdgeStyle=1;html=0;rounded=0;strokeColor=#475569;strokeWidth=1.6;startArrow=none;startFill=0;startSize=15;endArrow=none;endFill=0;endSize=12;exitX=0.55384615;exitY=1.0;entryX=0.45348837;entryY=0.0;exitPerimeter=0;entryPerimeter=0;" parent="1" source="Product" target="20" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="585" y="546" />
+              <mxPoint x="815" y="546" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="bom-parent-position-product" value="1" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=18;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="bom-parent-position" connectable="0" vertex="1">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="19" y="18" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="bom-parent-position-position" value="0..*" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=18;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="bom-parent-position" connectable="0" vertex="1">
+          <mxGeometry x="1" relative="1" as="geometry">
+            <mxPoint x="27" y="-22" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="bom-parent-position-role" value="родительская сборка" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=15;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="bom-parent-position" connectable="0" vertex="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-2.5" y="-15" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="bom-component-position" value="" style="noEdgeStyle=1;html=0;rounded=0;strokeColor=#475569;strokeWidth=1.6;startArrow=none;startFill=0;startSize=15;endArrow=none;endFill=0;endSize=12;exitX=0.30769231;exitY=1.0;entryX=0.10465116;entryY=0.0;exitPerimeter=0;entryPerimeter=0;" parent="1" source="Product" target="20" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="505" y="582" />
+              <mxPoint x="665" y="582" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="bom-component-position-product" value="1" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=18;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="bom-component-position" connectable="0" vertex="1">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="19" y="18" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="bom-component-position-position" value="0..*" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=18;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="bom-component-position" connectable="0" vertex="1">
+          <mxGeometry x="1" relative="1" as="geometry">
+            <mxPoint x="27" y="-22" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="bom-component-position-role" value="входящий компонент" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=15;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="bom-component-position" connectable="0" vertex="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="33.5" y="-15" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="bom-position-predicates" value="" style="noEdgeStyle=1;html=0;rounded=0;strokeColor=#475569;strokeWidth=1.6;startArrow=diamondThin;startFill=1;startSize=15;endArrow=none;endFill=0;endSize=12;exitX=0.5;exitY=1.0;entryX=0.49411765;entryY=0.0;exitPerimeter=0;entryPerimeter=0;" parent="1" source="20" target="16" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="bom-position-predicates-position" value="1" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=18;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="bom-position-predicates" connectable="0" vertex="1">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="-21" y="21" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="bom-position-predicates-predicate" value="0..*" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=18;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="bom-position-predicates" connectable="0" vertex="1">
+          <mxGeometry x="1" relative="1" as="geometry">
+            <mxPoint x="-28" y="-21" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="bom-position-predicates-role" value="предикаты включения" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=15;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="bom-position-predicates" connectable="0" vertex="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="95" y="-0.5" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="bom-predicate-range" value="" style="noEdgeStyle=1;html=0;rounded=0;strokeColor=#475569;strokeWidth=1.6;startArrow=none;startFill=0;startSize=15;endArrow=none;endFill=0;endSize=12;exitX=0.38823529;exitY=1.0;entryX=0.79245283;entryY=0.0;exitPerimeter=0;entryPerimeter=0;" parent="1" source="16" target="RangeParameter" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="790" y="1200" />
+              <mxPoint x="650" y="1200" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="bom-predicate-range-predicate" value="0..*" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=18;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="bom-predicate-range" connectable="0" vertex="1">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="27" y="21" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="bom-predicate-range-operand" value="0..1" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=18;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="bom-predicate-range" connectable="0" vertex="1">
+          <mxGeometry x="1" relative="1" as="geometry">
+            <mxPoint x="-26" y="-20" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="bom-predicate-enum" value="" style="noEdgeStyle=1;html=0;rounded=0;strokeColor=#475569;strokeWidth=1.6;startArrow=none;startFill=0;startSize=15;endArrow=none;endFill=0;endSize=12;exitX=0.08235294;exitY=1.0;entryX=0.69583333;entryY=0.0;exitPerimeter=0;entryPerimeter=0;jumpStyle=arc;jumpSize=8;" parent="1" source="16" target="EnumClass" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="660" y="1170" />
+              <mxPoint x="212" y="1170" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="bom-predicate-enum-predicate" value="0..*" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=18;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="bom-predicate-enum" connectable="0" vertex="1">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="27" y="20" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="bom-predicate-enum-operand" value="0..1" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=18;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="bom-predicate-enum" connectable="0" vertex="1">
+          <mxGeometry x="1" relative="1" as="geometry">
+            <mxPoint x="-25" y="-20" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="bom-predicate-value" value="" style="noEdgeStyle=1;html=0;rounded=0;strokeColor=#475569;strokeWidth=1.6;startArrow=none;startFill=0;startSize=15;endArrow=none;endFill=0;endSize=12;exitX=0.81176471;exitY=1.0;entryX=0.5;entryY=0.0;exitPerimeter=0;entryPerimeter=0;" parent="1" source="16" target="EnumValue" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="bom-predicate-value-predicate" value="0..*" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=18;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="bom-predicate-value" connectable="0" vertex="1">
+          <mxGeometry x="-1" relative="1" as="geometry">
+            <mxPoint x="27" y="21" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="bom-predicate-value-operand" value="0..1" style="edgeLabel;html=0;align=center;verticalAlign=middle;resizable=0;fontSize=18;fontColor=#334155;labelBackgroundColor=#ffffff;" parent="bom-predicate-value" connectable="0" vertex="1">
+          <mxGeometry x="1" relative="1" as="geometry">
+            <mxPoint x="27" y="-20" as="offset" />
           </mxGeometry>
         </mxCell>
       </root>
