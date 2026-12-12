@@ -76,23 +76,23 @@ func newMaterialResponse(m entities.Material) materialResponse {
 }
 
 // materialTreeNodeResponse - узел дерева состава (схема MaterialTreeNode в swagger).
-type materialTreeNodeResponse struct {
-	Material       productShortResponse       `json:"material"`
-	MaterialAmount float32                    `json:"material_amount"`
-	Base           bool                       `json:"base"`
-	Materials      []materialTreeNodeResponse `json:"materials"`
+type materialTreeNodeResponse[T float32 | float64] struct {
+	Material       productShortResponse          `json:"material"`
+	MaterialAmount T                             `json:"material_amount"`
+	Base           bool                          `json:"base"`
+	Materials      []materialTreeNodeResponse[T] `json:"materials"`
 }
 
-func newMaterialTreeResponse(items []entities.MaterialProduct) []materialTreeNodeResponse {
-	resp := make([]materialTreeNodeResponse, 0, len(items))
+func newMaterialTreeResponse[T float32 | float64](items []entities.MaterialProduct, amount func(entities.MaterialProduct) T) []materialTreeNodeResponse[T] {
+	resp := make([]materialTreeNodeResponse[T], 0, len(items))
 	for _, m := range items {
 		p := m.Product
 		p.ID = materialIDOf(m)
-		resp = append(resp, materialTreeNodeResponse{
+		resp = append(resp, materialTreeNodeResponse[T]{
 			Material:       newProductShortFromProduct(p),
-			MaterialAmount: m.MaterialAmount,
+			MaterialAmount: amount(m),
 			Base:           m.Base,
-			Materials:      newMaterialTreeResponse(m.Materials),
+			Materials:      newMaterialTreeResponse(m.Materials, amount),
 		})
 	}
 
@@ -110,20 +110,26 @@ func materialIDOf(m entities.MaterialProduct) int64 {
 }
 
 // materialNormResponse - норма расхода материала (схема MaterialNorm в swagger).
-type materialNormResponse struct {
+type materialNormResponse = materialNorm[float32]
+
+type materialNorm[T float32 | float64] struct {
 	Material    productShortResponse `json:"material"`
-	TotalAmount float32              `json:"total_amount"`
+	TotalAmount T                    `json:"total_amount"`
 	TotalCost   float64              `json:"total_cost"`
 	Base        bool                 `json:"base"`
 }
 
 func newMaterialNormResponse(n entities.MaterialProduct) materialNormResponse {
+	return newMaterialNorm(n, n.MaterialAmount)
+}
+
+func newMaterialNorm[T float32 | float64](n entities.MaterialProduct, amount T) materialNorm[T] {
 	p := n.Product
 	p.ID = materialIDOf(n)
-	return materialNormResponse{
+	return materialNorm[T]{
 		Material:    newProductShortFromProduct(p),
-		TotalAmount: n.MaterialAmount,
-		TotalCost:   float64(n.MaterialAmount) * n.Price,
+		TotalAmount: amount,
+		TotalCost:   float64(amount) * n.Price,
 		Base:        n.Base,
 	}
 }
@@ -182,7 +188,9 @@ func (h *materialHandlers) GetProductBomTree(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, newMaterialTreeResponse(tree))
+	c.JSON(http.StatusOK, newMaterialTreeResponse(tree, func(m entities.MaterialProduct) float32 {
+		return m.MaterialAmount
+	}))
 }
 
 // AddProductMaterial обрабатывает POST /products/{id}/materials.

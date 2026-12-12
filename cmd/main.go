@@ -9,6 +9,7 @@ import (
 	"Brewery/internal/repository/class"
 	"Brewery/internal/repository/constraint"
 	"Brewery/internal/repository/customer"
+	"Brewery/internal/repository/material"
 	"Brewery/internal/repository/operation"
 	"Brewery/internal/repository/order"
 	"Brewery/internal/repository/product"
@@ -61,7 +62,7 @@ func main() {
 
 	classRepo := class.NewClassRepository(pool)
 	productRepo := product.NewRepository(pool)
-	materialRepo := usecase.NewMaterialRepository(pool)
+	materialRepo := material.NewRepository(pool)
 	historyRepo := usecase.NewHistoryRecordRepository(pool)
 	enumParametersRepo := usecase.NewEnumParametersRepository(pool)
 	enumValuesRepo := usecase.NewEnumValuesRepository(pool)
@@ -78,6 +79,7 @@ func main() {
 	classService := usecase.NewClassService(classRepo, classParametersRepo)
 	productService := usecase.NewProductService(productRepo, enumValuesRepo, classParametersRepo, classRepo, materialRepo)
 	materialService := usecase.NewMaterialService(materialRepo, productRepo)
+	bomService := usecase.NewBOMService(materialRepo)
 	historyService := usecase.NewHistoryService(historyRepo)
 	enumParametersService := usecase.NewEnumParametersService(enumParametersRepo, constraintsRepo)
 	enumValuesService := usecase.NewEnumValuesService(enumValuesRepo, constraintsRepo)
@@ -124,6 +126,7 @@ func main() {
 		CustomerHandler:        handlers.NewCustomerHandlers(customerService),
 		OrderHandler:           handlers.NewOrderHandlers(orderService),
 		MaterialHandler:        handlers.NewMaterialHandlers(materialService),
+		BOMHandler:             handlers.NewBOMHandlers(bomService),
 		HistoryHandler:         handlers.NewHistoryHandlers(historyService),
 		EnumParametersHandler:  handlers.NewEnumParametersHandlers(enumParametersService),
 		EnumValuesHandler:      handlers.NewEnumValuesHandlers(enumValuesService),

@@ -355,6 +355,8 @@ func (repo *Repository) DeleteProduct(ctx context.Context, id int64) error {
 				return apperrors.Conflict("template has variants and cannot be deleted", err)
 			case "order_items_product_id_fkey":
 				return apperrors.Conflict("product is used in orders", err)
+			case "template_bom_positions_material_id_fkey":
+				return apperrors.Conflict("product is used in a template BOM", err)
 			}
 		}
 		return fmt.Errorf("DeleteProduct: %w", err)
@@ -468,4 +470,3 @@ func (repo *Repository) GetFilteredProducts(
 	}
 	return filteredProducts, nil
 }
-

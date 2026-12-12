@@ -486,7 +486,7 @@ func createVariant(ctx context.Context, tx pgx.Tx, templateID int64, price float
 	return variantID, nil
 }
 
-// deleteUnusedVariants удаляет варианты, на которые больше не ссылается ни одна позиция заказа.
+// deleteUnusedVariants удаляет варианты, на которые больше не ссылаются заказы и составы изделий.
 func deleteUnusedVariants(ctx context.Context, tx pgx.Tx, productIDs []int64) error {
 	if len(productIDs) == 0 {
 		return nil
@@ -496,7 +496,8 @@ func deleteUnusedVariants(ctx context.Context, tx pgx.Tx, productIDs []int64) er
 		WHERE p.id = ANY($1) AND p.kind = 'variant'
 		  AND NOT EXISTS (SELECT 1 FROM order_items oi WHERE oi.product_id = p.id)
 		  AND NOT EXISTS (SELECT 1 FROM operations o WHERE p.id IN (o.input_product_id, o.output_product_id))
-		  AND NOT EXISTS (SELECT 1 FROM materials m WHERE m.material_id = p.id)`, productIDs)
+		  AND NOT EXISTS (SELECT 1 FROM materials m WHERE m.material_id = p.id)
+		  AND NOT EXISTS (SELECT 1 FROM template_bom_positions b WHERE b.material_id = p.id)`, productIDs)
 	if err != nil {
 		return fmt.Errorf("delete unused variants: %w", err)
 	}
