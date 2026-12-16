@@ -1,0 +1,98 @@
+.brew {
+  max-width: 760px;
+  margin: 16px auto;
+  overflow-wrap: anywhere;
+  color: #183e31;
+}
+.brew h3 {
+  margin: 16px 0 6px;
+  font:
+    bold 21px Georgia,
+    serif;
+}
+.brew small,
+.brew p {
+  color: #56685d;
+  font-size: 14px;
+}
+.brew-list,
+.brew-steps {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 12px;
+}
+.brew-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px dotted #c9d3c7;
+  font-size: 14px;
+}
+.brew-list b {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.brew-toggle,
+.good-info .brew-link {
+  color: #184b39;
+  background: #eff3e9;
+  border: 0;
+  justify-content: space-between;
+  line-height: 1.35;
+  text-align: left;
+}
+.brew-toggle {
+  width: 100%;
+  scroll-margin-top: 78px;
+  display: flex;
+  align-items: center;
+  padding: 10px 14px;
+  border-radius: 12px;
+}
+.brew-toggle span {
+  font-size: 20px;
+}
+.good-info .brew-link {
+  padding: 9px 12px;
+  font-size: 14px;
+  margin-bottom: 8px;
+  white-space: normal;
+}
+.brew-toggle:hover,
+.good-info .brew-link:hover {
+  background: #e1ebd8;
+  color: #143d31;
+}
+.brew-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px 0;
+  border-bottom: 1px solid #dedfd6;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.brew-steps li > span {
+  flex: none;
+  border-radius: 50%;
+  background: #184b39;
+  color: #ffda91;
+  font-weight: 700;
+  padding: 8px;
+  width: 38px;
+  text-align: center;
+}
+.brew-steps strong {
+  font:
+    bold 19px Georgia,
+    serif;
+}
+.brew-steps p {
+  margin: 6px 0;
+}
+.brew-steps small {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+}

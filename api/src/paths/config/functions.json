@@ -1,0 +1,53 @@
+{
+  "get": {
+    "tags": [
+      "Configuration"
+    ],
+    "operationId": "listConfigFunctions",
+    "summary": "Получить библиотеку функций с исходными формулами",
+    "security": [
+      {
+        "bearerAuth": []
+      }
+    ],
+    "responses": {
+      "200": {
+        "description": "Функции по коду",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "array",
+              "items": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ConfigFunctionInput"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "code"
+                    ],
+                    "properties": {
+                      "code": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "401": {
+        "$ref": "#/components/responses/401_unauthorized"
+      },
+      "403": {
+        "description": "Доступно только администратору"
+      },
+      "500": {
+        "$ref": "#/components/responses/500_internal_server_error"
+      }
+    }
+  }
+}

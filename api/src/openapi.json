@@ -13,7 +13,7 @@
   "tags": [
     {
       "name": "Auth",
-      "description": "Авторизация для действий Админа"
+      "description": "Регистрация и вход пользователей и администратора"
     },
     {
       "name": "Classes",
@@ -203,6 +203,15 @@
     },
     "/orders/{id}/items/{item_id}": {
       "$ref": "./paths/orders/order_item_by_id.json"
+    },
+    "/me": {
+      "$ref": "./paths/auth/me.json"
+    },
+    "/register": {
+      "$ref": "./paths/auth/register.json"
+    },
+    "/config/functions": {
+      "$ref": "./paths/config/functions.json"
     }
   },
   "components": {

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"time"
 
+	"Brewery/internal/access"
 	"Brewery/internal/apperrors"
 	"Brewery/internal/entities"
 	"Brewery/internal/repository/constraint"
@@ -58,6 +59,9 @@ func (r *Repository) InsertOrder(ctx context.Context, input entities.OrderCreate
 	if r.Pool == nil {
 		return nil, errors.New("db pool is empty")
 	}
+	if owner := access.CustomerID(ctx); owner != 0 {
+		input.CustomerID = owner
+	}
 	var id int64
 	err := r.Pool.QueryRow(ctx, `
 		WITH next AS (SELECT nextval(pg_get_serial_sequence('orders', 'id')) AS id)
@@ -79,6 +83,9 @@ func (r *Repository) GetOrders(ctx context.Context, limit, offset int32, custome
 		return nil, errors.New("db pool is empty")
 	}
 	builder := psql.Select(orderColumns...).From("orders o").Join("customers c ON c.id = o.customer_id")
+	if owner := access.CustomerID(ctx); owner != 0 {
+		builder = builder.Where(sq.Eq{"o.customer_id": owner})
+	}
 	if customerID != nil {
 		builder = builder.Where(sq.Eq{"o.customer_id": *customerID})
 	}
@@ -141,7 +148,14 @@ func (r *Repository) UpdateOrder(ctx context.Context, id int64, updates map[stri
 	if len(set) == 0 {
 		return nil, apperrors.BadRequest("empty order update", nil)
 	}
-	query, args, err := psql.Update("orders").SetMap(set).Where(sq.Eq{"id": id}).Suffix("RETURNING id").ToSql()
+	where := sq.Eq{"id": id}
+	if owner := access.CustomerID(ctx); owner != 0 {
+		where["customer_id"] = owner
+		if _, ok := set["customer_id"]; ok {
+			return nil, apperrors.BadRequest("cannot change customer", nil)
+		}
+	}
+	query, args, err := psql.Update("orders").SetMap(set).Where(where).Suffix("RETURNING id").ToSql()
 	if err != nil {
 		return nil, fmt.Errorf("build order update: %w", err)
 	}
@@ -166,7 +180,7 @@ func (r *Repository) PlaceOrder(ctx context.Context, id int64) (*entities.Order,
 	// Сначала блокировка заказа: она дожидается параллельных правок позиций,
 	// поэтому следующий запрос считает сумму уже по их итоговому состоянию.
 	var orderedAt *time.Time
-	if err = tx.QueryRow(ctx, "SELECT ordered_at FROM orders WHERE id = $1 FOR UPDATE", id).Scan(&orderedAt); err != nil {
+	if err = tx.QueryRow(ctx, "SELECT ordered_at FROM orders WHERE id = $1 AND ($2::bigint=0 OR customer_id=$2) FOR UPDATE", id, access.CustomerID(ctx)).Scan(&orderedAt); err != nil {
 		return nil, err
 	}
 	if orderedAt != nil {
@@ -205,6 +219,9 @@ func (r *Repository) DeleteOrder(ctx context.Context, id int64) error {
 		return fmt.Errorf("begin tx: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	if err = lockOwned(ctx, tx, id); err != nil {
+		return err
+	}
 	variants, err := collectProducts(ctx, tx, "SELECT product_id FROM order_items WHERE order_id = $1", id)
 	if err != nil {
 		return err
@@ -235,7 +252,7 @@ func (r *Repository) AddOrderItem(ctx context.Context, orderID, productID int64,
 
 	// Блокировка заказа защищает от одновременного удаления, шаблона — от одновременной правки.
 	var orderedAt *time.Time
-	if err = tx.QueryRow(ctx, "SELECT ordered_at FROM orders WHERE id = $1 FOR UPDATE", orderID).Scan(&orderedAt); err != nil {
+	if err = tx.QueryRow(ctx, "SELECT ordered_at FROM orders WHERE id = $1 AND ($2::bigint=0 OR customer_id=$2) FOR UPDATE", orderID, access.CustomerID(ctx)).Scan(&orderedAt); err != nil {
 		return nil, nil, err
 	}
 	if orderedAt != nil {
@@ -244,7 +261,7 @@ func (r *Repository) AddOrderItem(ctx context.Context, orderID, productID int64,
 	var kind string
 	var price float64
 	err = tx.QueryRow(ctx,
-		"SELECT kind, COALESCE(price, 0)::double precision FROM products WHERE id = $1 FOR SHARE",
+		"SELECT kind, COALESCE(price, 0)::double precision FROM products WHERE id = $1 AND NOT is_archived FOR SHARE",
 		productID).Scan(&kind, &price)
 	if err != nil {
 		return nil, nil, err
@@ -307,14 +324,30 @@ func (r *Repository) UpdateOrderItemQuantity(ctx context.Context, orderID, itemI
 	if r.Pool == nil {
 		return nil, errors.New("db pool is empty")
 	}
+	tx, err := r.Pool.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err = lockOwned(ctx, tx, orderID); err != nil {
+		return nil, err
+	}
 	var id int64
-	err := r.Pool.QueryRow(ctx,
+	err = tx.QueryRow(ctx,
 		"UPDATE order_items SET quantity = $3 WHERE id = $1 AND order_id = $2 RETURNING id",
 		itemID, orderID, quantity).Scan(&id)
 	if err != nil {
 		return nil, orderItemWriteError(err)
 	}
-	return getItem(ctx, r.Pool, orderID, itemID)
+	item, err := getItem(ctx, tx, orderID, itemID)
+	if err != nil {
+		return nil, err
+	}
+	return item, tx.Commit(ctx)
+}
+
+func lockOwned(ctx context.Context, tx pgx.Tx, id int64) error {
+	return tx.QueryRow(ctx, "SELECT id FROM orders WHERE id=$1 AND ($2::bigint=0 OR customer_id=$2) FOR UPDATE", id, access.CustomerID(ctx)).Scan(&id)
 }
 
 // DeleteOrderItem удаляет позицию заказа и вариант, если он больше нигде не заказан.
@@ -327,6 +360,9 @@ func (r *Repository) DeleteOrderItem(ctx context.Context, orderID, itemID int64)
 		return fmt.Errorf("begin tx: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	if err = lockOwned(ctx, tx, orderID); err != nil {
+		return err
+	}
 	var productID int64
 	err = tx.QueryRow(ctx,
 		"DELETE FROM order_items WHERE id = $1 AND order_id = $2 RETURNING product_id",
@@ -397,7 +433,7 @@ func validateTemplateValues(ctx context.Context, tx pgx.Tx, templateID int64, va
 			}
 			var belongs bool
 			if err = tx.QueryRow(ctx,
-				"SELECT EXISTS (SELECT 1 FROM parameter_values WHERE id = $1 AND enum_parameter_id = $2)",
+				"SELECT EXISTS (SELECT 1 FROM enum_values WHERE id = $1 AND enum_parameter_id = $2)",
 				*value.EnumValueID, *value.EnumParameterID).Scan(&belongs); err != nil {
 				return fmt.Errorf("check enum value: %w", err)
 			}
@@ -435,7 +471,7 @@ func variantPrice(ctx context.Context, tx pgx.Tx, base float64, values []entitie
 				*value.RangeParameterID).Scan(&price)
 			price *= *value.NumericValue
 		case value.EnumValueID != nil:
-			err = tx.QueryRow(ctx, "SELECT price::double precision FROM parameter_values WHERE id = $1",
+			err = tx.QueryRow(ctx, "SELECT price::double precision FROM enum_values WHERE id = $1",
 				*value.EnumValueID).Scan(&price)
 		}
 		if err != nil {
@@ -450,8 +486,8 @@ func variantPrice(ctx context.Context, tx pgx.Tx, base float64, values []entitie
 func createVariant(ctx context.Context, tx pgx.Tx, templateID int64, price float64, values []entities.ParameterValue) (int64, error) {
 	var variantID int64
 	err := tx.QueryRow(ctx, `
-		INSERT INTO products (name, amount, units, class_id, base_id, price, is_purchased, is_final_product, kind, template_id)
-		SELECT name, amount, units, class_id, base_id, $2, is_purchased, is_final_product, 'variant', id
+		INSERT INTO products (name, amount, units, class_id, base_id, price, is_purchased, is_final_product, kind, template_id, description)
+		SELECT name, amount, units, class_id, base_id, $2, is_purchased, is_final_product, 'variant', id, description
 		FROM products WHERE id = $1
 		RETURNING id`, templateID, price).Scan(&variantID)
 	if err != nil {
@@ -513,8 +549,12 @@ func collectProducts(ctx context.Context, tx pgx.Tx, query string, args ...any) 
 }
 
 func getOrder(ctx context.Context, db constraint.DB, id int64) (*entities.Order, error) {
+	where := sq.Eq{"o.id": id}
+	if owner := access.CustomerID(ctx); owner != 0 {
+		where["o.customer_id"] = owner
+	}
 	query, args, err := psql.Select(orderColumns...).From("orders o").
-		Join("customers c ON c.id = o.customer_id").Where(sq.Eq{"o.id": id}).ToSql()
+		Join("customers c ON c.id = o.customer_id").Where(where).ToSql()
 	if err != nil {
 		return nil, fmt.Errorf("build order query: %w", err)
 	}

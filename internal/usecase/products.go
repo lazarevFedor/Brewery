@@ -451,7 +451,7 @@ func (ps *ProductService) ValidateUpdates(ctx context.Context, updates map[strin
 				return apperrors.BadRequest("price must be between 0 and 9999999999.99 with at most two decimal places", nil)
 			}
 			updates[key] = price
-		case "is_purchased", "is_final_product":
+		case "is_purchased", "is_final_product", "is_archived":
 			if _, ok := updates[key].(bool); !ok {
 				return apperrors.BadRequest(fmt.Sprintf("%s must be a boolean", key), nil)
 			}
@@ -471,6 +471,10 @@ func (ps *ProductService) ValidateUpdates(ctx context.Context, updates map[strin
 					return apperrors.BadRequest("template_id must be a positive integer", nil)
 				}
 				updates[key] = id
+			}
+		case "description":
+			if _, ok := updates[key].(string); !ok {
+				return apperrors.BadRequest("invalid description", nil)
 			}
 		case "units":
 			units, _ := updates[key]

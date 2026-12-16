@@ -32,8 +32,20 @@
       },
       "501": {
         "$ref": "#/components/responses/501_not_implemented"
+      },
+      "401": {
+        "$ref": "#/components/responses/401_unauthorized"
+      },
+      "403": {
+        "description": "Недостаточно прав"
       }
-    }
+    },
+    "security": [
+      {
+        "bearerAuth": []
+      }
+    ],
+    "description": "Только администратор. "
   },
   "patch": {
     "tags": [
@@ -78,8 +90,20 @@
       },
       "501": {
         "$ref": "#/components/responses/501_not_implemented"
+      },
+      "401": {
+        "$ref": "#/components/responses/401_unauthorized"
+      },
+      "403": {
+        "description": "Недостаточно прав"
       }
-    }
+    },
+    "security": [
+      {
+        "bearerAuth": []
+      }
+    ],
+    "description": "Только администратор. "
   },
   "delete": {
     "tags": [
@@ -110,7 +134,19 @@
       },
       "501": {
         "$ref": "#/components/responses/501_not_implemented"
+      },
+      "401": {
+        "$ref": "#/components/responses/401_unauthorized"
+      },
+      "403": {
+        "description": "Недостаточно прав"
       }
-    }
+    },
+    "security": [
+      {
+        "bearerAuth": []
+      }
+    ],
+    "description": "Только администратор. "
   }
 }

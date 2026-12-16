@@ -82,6 +82,11 @@ func (repo *Repository) InsertProduct(ctx context.Context, product entities.Prod
 	if err := saveParameters(ctx, qTx, productRow.ID, values); err != nil {
 		return nil, err
 	}
+	if product.Description != "" || product.Archived {
+		if _, err := tx.Exec(ctx, "UPDATE products SET description=$1,is_archived=$3 WHERE id=$2", product.Description, productRow.ID, product.Archived); err != nil {
+			return nil, err
+		}
+	}
 	kindFields := map[string]any{}
 	if product.Kind != "" && product.Kind != entities.ProductKindSimple {
 		kindFields["kind"] = string(product.Kind)
@@ -175,6 +180,16 @@ func (repo *Repository) UpdateProduct(ctx context.Context, id int64, changes ent
 		}
 	}
 	updates := changes.Fields
+	if archived, ok := updates["is_archived"].(bool); ok {
+		if _, err := tx.Exec(ctx, "UPDATE products SET is_archived=$1 WHERE id=$2", archived, id); err != nil {
+			return nil, err
+		}
+	}
+	if description, ok := updates["description"].(string); ok {
+		if _, err := tx.Exec(ctx, "UPDATE products SET description=$1 WHERE id=$2", description, id); err != nil {
+			return nil, err
+		}
+	}
 	params := queries.UpdateProductParams{ID: id}
 	if val, ok := updates["name"]; ok {
 		if name, ok := val.(string); ok {

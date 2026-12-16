@@ -152,7 +152,7 @@ func (e *EnumValuesPostgres) DeleteEnumValueByID(ctx context.Context, id uint) e
 // Keep the definition stable during the write and serialize changes to the value order.
 func lockEnumValueType(ctx context.Context, tx pgx.Tx, id uint) (entities.EnumType, error) {
 	const query = `SELECT p.enum_type
-FROM enum_parameters p JOIN parameter_values v ON v.enum_parameter_id = p.id
+FROM enum_parameters p JOIN enum_values v ON v.enum_parameter_id = p.id
 WHERE v.id = $1
 FOR NO KEY UPDATE OF p`
 	var valueType entities.EnumType
@@ -166,7 +166,7 @@ FOR NO KEY UPDATE OF p`
 func enumValueWriteError(err error) error {
 	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok {
 		switch {
-		case pgErr.Code == "23503" && pgErr.ConstraintName == "parameter_values_enum_parameter_id_fkey":
+		case pgErr.Code == "23503" && pgErr.ConstraintName == "enum_values_enum_parameter_id_fkey":
 			return apperrors.BadRequest("enum parameter not found", err)
 		case pgErr.Code == "22001":
 			return apperrors.BadRequest("enum value exceeds the allowed length", err)

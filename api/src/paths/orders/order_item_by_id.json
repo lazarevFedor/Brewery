@@ -48,9 +48,20 @@
       },
       "501": {
         "$ref": "#/components/responses/501_not_implemented"
+      },
+      "401": {
+        "$ref": "#/components/responses/401_unauthorized"
+      },
+      "403": {
+        "description": "Недостаточно прав"
       }
     },
-    "description": "Оформленный заказ (ordered_at не null) изменить нельзя: ответ 409."
+    "description": "Покупатель имеет доступ только к своим заказам. Администратор видит все заказы. Оформленный заказ (ordered_at не null) изменить нельзя: ответ 409.",
+    "security": [
+      {
+        "bearerAuth": []
+      }
+    ]
   },
   "delete": {
     "tags": [
@@ -84,8 +95,16 @@
       },
       "501": {
         "$ref": "#/components/responses/501_not_implemented"
+      },
+      "401": {
+        "$ref": "#/components/responses/401_unauthorized"
       }
     },
-    "description": "Оформленный заказ (ordered_at не null) изменить нельзя: ответ 409."
+    "description": "Покупатель имеет доступ только к своим заказам. Администратор видит все заказы. Оформленный заказ (ordered_at не null) изменить нельзя: ответ 409.",
+    "security": [
+      {
+        "bearerAuth": []
+      }
+    ]
   }
 }

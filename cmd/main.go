@@ -134,7 +134,7 @@ func main() {
 		AggregatesHandler:      handlers.NewAggregateHandlers(aggregateService),
 		EquipmentHandler:       handlers.NewEquipmentHandlers(equipmentService),
 		OperationHandler:       handlers.NewOperationHandlers(operationService),
-		AuthHandler:            handlers.NewAuthHandlers(),
+		AuthHandler:            handlers.NewAuthHandlers(customerRepo),
 	}
 
 	routers.RegisterRouters(router.Engine, h)

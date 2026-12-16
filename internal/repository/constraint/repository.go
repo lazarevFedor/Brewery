@@ -410,7 +410,7 @@ func (r *Repository) enumValues(ctx context.Context, enumParameterID int64) ([]e
 	rows, err := r.db.Query(ctx, `
 		SELECT v.id, v.enum_parameter_id, p.field_name, COALESCE(p.unit, ''), v.value_raw, p.enum_type,
 		       COALESCE(v.position, 0), v.price::double precision
-		FROM parameter_values v JOIN enum_parameters p ON p.id = v.enum_parameter_id
+		FROM enum_values v JOIN enum_parameters p ON p.id = v.enum_parameter_id
 		WHERE v.enum_parameter_id = $1 ORDER BY v.position, v.id`, enumParameterID)
 	if err != nil {
 		return nil, fmt.Errorf("query enum values: %w", err)

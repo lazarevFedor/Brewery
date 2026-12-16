@@ -11,7 +11,7 @@ services:
       retries: 10
       start_period: 10s
     ports:
-      - "${POSTGRES_PORT}:${POSTGRES_PORT}"
+      - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     networks:

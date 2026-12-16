@@ -49,7 +49,7 @@ func productFilter(filter entities.FilterParameter) (sq.Sqlizer, error) {
 	}
 	enumQuery := sq.Select("1").From("products_parameters pp").
 		Join("enum_parameters ep ON ep.id = pp.enum_parameter_id").
-		Join("parameter_values pv ON pv.id = pp.enum_value_id AND pv.enum_parameter_id = pp.enum_parameter_id").
+		Join("enum_values pv ON pv.id = pp.enum_value_id AND pv.enum_parameter_id = pp.enum_parameter_id").
 		Where("pp.product_id = p.id").Where(sq.Eq{"ep.field_name": filter.FieldName}).Where(enumPredicates)
 	matches := sq.Or{sq.Expr("EXISTS (?)", rangeQuery), sq.Expr("EXISTS (?)", enumQuery)}
 

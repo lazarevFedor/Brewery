@@ -10,10 +10,17 @@ import (
 )
 
 // RegisterRouters регистрирует маршруты API в соответствии с api/services.openapi.json.
-// Запросы, помеченные в swagger как bearerAuth, регистрируются в группе admin.
+// Заказы доступны после входа, управление каталогом и клиентами требует прав администратора.
 func RegisterRouters(e *gin.Engine, h handlers.Handlers) {
 	api := e.Group("/api")
-	admin := api.Group("", middleware.AdminAuth())
+	admin := api.Group("", middleware.Auth(h.AuthHandler, true))
+	signed := api.Group("", middleware.Auth(h.AuthHandler, false))
+	signed.GET("/me", func(c *gin.Context) {
+		claims := c.MustGet("identity").(*handlers.AdminClaims)
+		c.JSON(200, gin.H{"role": claims.Role, "username": claims.Username, "customer_id": claims.CustomerID})
+	})
+	api.POST("/register", h.AuthHandler.Register)
+	admin.POST("/orders/:id/place", h.OrderHandler.PlaceOrder)
 
 	api.POST("/login", h.AuthHandler.Login)
 
@@ -32,8 +39,8 @@ func RegisterRouters(e *gin.Engine, h handlers.Handlers) {
 	registerOperationRouters(api, admin, h)
 	registerProductConfigRouters(api, h)
 	registerConfigurationRouters(admin, h)
-	registerCustomerRouters(api, h)
-	registerOrderRouters(api, h)
+	registerCustomerRouters(admin, h)
+	registerOrderRouters(signed, h)
 
 	e.GET("/metrics", gin.WrapH(promhttp.Handler()))
 }
@@ -145,6 +152,7 @@ func registerProductConfigRouters(api *gin.RouterGroup, h handlers.Handlers) {
 
 func registerConfigurationRouters(admin *gin.RouterGroup, h handlers.Handlers) {
 	admin.GET("/products/:id/config/constraints", h.ConfigurationHandler.GetTemplateConstraints)
+	admin.GET("/config/functions", h.ConfigurationHandler.ListConfigFunctions)
 	admin.PUT("/config/functions/:code", h.ConfigurationHandler.PutConfigFunction)
 }
 
@@ -162,7 +170,7 @@ func registerOrderRouters(api *gin.RouterGroup, h handlers.Handlers) {
 	api.GET("/orders/:id", h.OrderHandler.GetOrder)
 	api.PATCH("/orders/:id", h.OrderHandler.UpdateOrder)
 	api.DELETE("/orders/:id", h.OrderHandler.DeleteOrder)
-	api.POST("/orders/:id/place", h.OrderHandler.PlaceOrder)
+
 	api.POST("/orders/:id/items", h.OrderHandler.AddOrderItem)
 	api.PATCH("/orders/:id/items/:item_id", h.OrderHandler.UpdateOrderItem)
 	api.DELETE("/orders/:id/items/:item_id", h.OrderHandler.DeleteOrderItem)

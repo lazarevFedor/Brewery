@@ -13,7 +13,7 @@
   "tags": [
     {
       "name": "Auth",
-      "description": "Авторизация для действий Админа"
+      "description": "Регистрация и вход пользователей и администратора"
     },
     {
       "name": "Classes",
@@ -74,7 +74,7 @@
         "tags": [
           "Auth"
         ],
-        "summary": "login admin",
+        "summary": "Вход пользователя или администратора",
         "operationId": "AuthAdmin",
         "requestBody": {
           "required": true,
@@ -94,8 +94,20 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "status": {
-                      "type": "integer"
+                    "username": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "admin",
+                        "user"
+                      ]
+                    },
+                    "customer_id": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "0 для администратора"
                     },
                     "token": {
                       "type": "string"
@@ -3274,8 +3286,20 @@
           },
           "501": {
             "$ref": "#/components/responses/501_not_implemented"
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
+          },
+          "403": {
+            "description": "Недостаточно прав"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Только администратор. "
       },
       "post": {
         "tags": [
@@ -3312,8 +3336,20 @@
           },
           "501": {
             "$ref": "#/components/responses/501_not_implemented"
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
+          },
+          "403": {
+            "description": "Недостаточно прав"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Только администратор. "
       }
     },
     "/customers/{id}": {
@@ -3350,8 +3386,20 @@
           },
           "501": {
             "$ref": "#/components/responses/501_not_implemented"
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
+          },
+          "403": {
+            "description": "Недостаточно прав"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Только администратор. "
       },
       "patch": {
         "tags": [
@@ -3396,8 +3444,20 @@
           },
           "501": {
             "$ref": "#/components/responses/501_not_implemented"
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
+          },
+          "403": {
+            "description": "Недостаточно прав"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Только администратор. "
       },
       "delete": {
         "tags": [
@@ -3428,8 +3488,20 @@
           },
           "501": {
             "$ref": "#/components/responses/501_not_implemented"
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
+          },
+          "403": {
+            "description": "Недостаточно прав"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Только администратор. "
       }
     },
     "/orders": {
@@ -3479,15 +3551,24 @@
           },
           "501": {
             "$ref": "#/components/responses/501_not_implemented"
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Покупатель имеет доступ только к своим заказам. Администратор видит все заказы. "
       },
       "post": {
         "tags": [
           "Orders"
         ],
         "summary": "Create a new order",
-        "description": "Создаёт новый заказ для указанного покупателя. Номер (number) назначается сервером.",
+        "description": "Покупатель имеет доступ только к своим заказам. Администратор видит все заказы. Создаёт новый заказ для указанного покупателя. Номер (number) назначается сервером.",
         "operationId": "createOrder",
         "requestBody": {
           "required": true,
@@ -3521,8 +3602,19 @@
           },
           "501": {
             "$ref": "#/components/responses/501_not_implemented"
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
+          },
+          "403": {
+            "description": "Недостаточно прав"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/orders/{id}": {
@@ -3559,8 +3651,17 @@
           },
           "501": {
             "$ref": "#/components/responses/501_not_implemented"
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Покупатель имеет доступ только к своим заказам. Администратор видит все заказы. "
       },
       "patch": {
         "tags": [
@@ -3608,8 +3709,20 @@
           },
           "501": {
             "$ref": "#/components/responses/501_not_implemented"
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
+          },
+          "403": {
+            "description": "Недостаточно прав"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Покупатель имеет доступ только к своим заказам. Администратор видит все заказы. "
       },
       "delete": {
         "tags": [
@@ -3640,9 +3753,17 @@
           },
           "501": {
             "$ref": "#/components/responses/501_not_implemented"
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
           }
         },
-        "description": "Оформленный заказ (ordered_at не null) изменить нельзя: ответ 409."
+        "description": "Покупатель имеет доступ только к своим заказам. Администратор видит все заказы. Оформленный заказ (ordered_at не null) изменить нельзя: ответ 409.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/orders/{id}/place": {
@@ -3651,7 +3772,7 @@
           "Orders"
         ],
         "summary": "Place order",
-        "description": "Оформляет заказ («Заказать»): записывает время оформления ordered_at и итоговую стоимость total_price, посчитанную по позициям. После оформления заказ нельзя изменить или удалить, его позиции нельзя добавлять, менять и удалять (409). Пустой заказ оформить нельзя (422).",
+        "description": "Только администратор. Оформляет заказ («Заказать»): записывает время оформления ordered_at и итоговую стоимость total_price, посчитанную по позициям. После оформления заказ нельзя изменить или удалить, его позиции нельзя добавлять, менять и удалять (409). Пустой заказ оформить нельзя (422).",
         "operationId": "placeOrder",
         "parameters": [
           {
@@ -3686,8 +3807,19 @@
           },
           "501": {
             "$ref": "#/components/responses/501_not_implemented"
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
+          },
+          "403": {
+            "description": "Недостаточно прав"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/orders/{id}/items": {
@@ -3696,7 +3828,7 @@
           "Orders"
         ],
         "summary": "Add product to order",
-        "description": "Добавляет финальное изделие (is_final_product=true) в заказ. Если указано изделие с kind=simple, оно добавляется напрямую. Для шаблона (kind=template) сервер проверяет переданные parameters и вычисляет все правила шаблона на фиксированных и выбранных значениях. Если все правила выполнены, сервер создаёт вариант исполнения (kind=variant), рассчитывает unit_price и добавляет вариант в заказ в одной транзакции. Оформленный заказ (ordered_at не null) изменить нельзя: ответ 409.",
+        "description": "Покупатель имеет доступ только к своим заказам. Администратор видит все заказы. Добавляет финальное изделие (is_final_product=true) в заказ. Если указано изделие с kind=simple, оно добавляется напрямую. Для шаблона (kind=template) сервер проверяет переданные parameters и вычисляет все правила шаблона на фиксированных и выбранных значениях. Если все правила выполнены, сервер создаёт вариант исполнения (kind=variant), рассчитывает unit_price и добавляет вариант в заказ в одной транзакции. Оформленный заказ (ordered_at не null) изменить нельзя: ответ 409.",
         "operationId": "addOrderItem",
         "parameters": [
           {
@@ -3796,8 +3928,19 @@
           },
           "501": {
             "$ref": "#/components/responses/501_not_implemented"
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
+          },
+          "403": {
+            "description": "Недостаточно прав"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/orders/{id}/items/{item_id}": {
@@ -3850,9 +3993,20 @@
           },
           "501": {
             "$ref": "#/components/responses/501_not_implemented"
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
+          },
+          "403": {
+            "description": "Недостаточно прав"
           }
         },
-        "description": "Оформленный заказ (ordered_at не null) изменить нельзя: ответ 409."
+        "description": "Покупатель имеет доступ только к своим заказам. Администратор видит все заказы. Оформленный заказ (ordered_at не null) изменить нельзя: ответ 409.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       },
       "delete": {
         "tags": [
@@ -3886,9 +4040,165 @@
           },
           "501": {
             "$ref": "#/components/responses/501_not_implemented"
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
           }
         },
-        "description": "Оформленный заказ (ordered_at не null) изменить нельзя: ответ 409."
+        "description": "Покупатель имеет доступ только к своим заказам. Администратор видит все заказы. Оформленный заказ (ordered_at не null) изменить нельзя: ответ 409.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/me": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Текущая учётная запись",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "operationId": "getProfile",
+        "responses": {
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
+          },
+          "200": {
+            "description": "Профиль",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "username": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "admin",
+                        "user"
+                      ]
+                    },
+                    "customer_id": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "0 для администратора"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/register": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Зарегистрироваться как покупатель",
+        "operationId": "registerCustomer",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "username",
+                  "password"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "username": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password",
+                    "minLength": 8,
+                    "description": "До 72 байт"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Учётная запись создана"
+          },
+          "400": {
+            "description": "Ошибка регистрации"
+          },
+          "409": {
+            "description": "Логин занят"
+          }
+        }
+      }
+    },
+    "/config/functions": {
+      "get": {
+        "tags": [
+          "Configuration"
+        ],
+        "operationId": "listConfigFunctions",
+        "summary": "Получить библиотеку функций с исходными формулами",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Функции по коду",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/ConfigFunctionInput"
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "code"
+                        ],
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
+          },
+          "403": {
+            "description": "Доступно только администратору"
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          }
+        }
       }
     }
   },
@@ -4327,6 +4637,15 @@
             "multipleOf": 0.01,
             "description": "Цена изделия",
             "example": 100.5
+          },
+          "description": {
+            "type": "string",
+            "description": "Описание товара, вкусовые особенности и рекомендации по подаче."
+          },
+          "is_archived": {
+            "type": "boolean",
+            "default": false,
+            "description": "Снят с продажи, сохраняется в старых заказах."
           }
         }
       },
@@ -5050,14 +5369,11 @@
       },
       "OrderCreate": {
         "type": "object",
-        "required": [
-          "customer_id"
-        ],
         "properties": {
           "customer_id": {
             "type": "integer",
             "minimum": 1,
-            "description": "Идентификатор покупателя (customers.id)",
+            "description": "Обязателен для администратора. Для покупателя определяется из JWT.",
             "example": 1
           },
           "comment": {

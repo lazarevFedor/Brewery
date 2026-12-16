@@ -26,7 +26,7 @@ UNION ALL
 SELECT pp.product_id, ep.field_name, pv.value_raw::text AS value_raw, ep.enum_type AS value_type
 FROM products_parameters pp
 JOIN enum_parameters ep ON ep.id = pp.enum_parameter_id
-JOIN parameter_values pv ON pv.id = pp.enum_value_id AND pv.enum_parameter_id = pp.enum_parameter_id
+JOIN enum_values pv ON pv.id = pp.enum_value_id AND pv.enum_parameter_id = pp.enum_parameter_id
 WHERE pp.product_id = ANY(sqlc.arg(product_ids)::bigint[]);
 
 -- name: GetProductParameterCost :one
@@ -39,7 +39,7 @@ FROM (
     UNION ALL
     SELECT pv.price AS cost
     FROM products_parameters pp
-    JOIN parameter_values pv ON pv.id = pp.enum_value_id AND pv.enum_parameter_id = pp.enum_parameter_id
+    JOIN enum_values pv ON pv.id = pp.enum_value_id AND pv.enum_parameter_id = pp.enum_parameter_id
     WHERE pp.product_id = sqlc.arg(product_id)
 ) AS parameter_costs;
 

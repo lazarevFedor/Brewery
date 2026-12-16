@@ -26,5 +26,5 @@ UNION ALL
 SELECT op.operation_id, ep.field_name, pv.value_raw::text AS value_raw, ep.enum_type AS value_type
 FROM operations_parameters op
 JOIN enum_parameters ep ON ep.id = op.enum_parameter_id
-JOIN parameter_values pv ON pv.id = op.enum_value_id AND pv.enum_parameter_id = op.enum_parameter_id
+JOIN enum_values pv ON pv.id = op.enum_value_id AND pv.enum_parameter_id = op.enum_parameter_id
 WHERE op.operation_id = ANY(sqlc.arg(operation_ids)::bigint[]);
