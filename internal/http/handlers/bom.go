@@ -72,11 +72,12 @@ func (b *bomBaseFlag) UnmarshalJSON(data []byte) error {
 }
 
 type bomPositionDTO struct {
-	ParentID       int64               `json:"parent_product_id"`
-	MaterialID     int64               `json:"material_id"`
-	MaterialAmount float64             `json:"material_amount"`
-	Base           bomBaseFlag         `json:"base"`
-	Groups         []bomConjunctionDTO `json:"groups"`
+	ParentID          int64               `json:"parent_product_id"`
+	MaterialID        int64               `json:"material_id"`
+	MaterialAmount    float64             `json:"material_amount"`
+	Base              bomBaseFlag         `json:"base"`
+	AmountParameterID *int64              `json:"amount_parameter_id,omitempty"`
+	Groups            []bomConjunctionDTO `json:"groups"`
 }
 
 type bomPositionResponse struct {
@@ -105,7 +106,7 @@ func newBOMPositionsResponse(positions []entities.TemplateBOMPosition) []bomPosi
 			ID: position.ID, TemplateID: position.TemplateID,
 			bomPositionDTO: bomPositionDTO{
 				ParentID: position.ProductID, MaterialID: position.MaterialID,
-				MaterialAmount: position.MaterialAmount, Base: bomBaseFlag(position.Base), Groups: groups,
+				MaterialAmount: position.MaterialAmount, AmountParameterID: position.AmountParameterID, Base: bomBaseFlag(position.Base), Groups: groups,
 			},
 		})
 	}
@@ -114,7 +115,7 @@ func newBOMPositionsResponse(positions []entities.TemplateBOMPosition) []bomPosi
 
 func (p bomPositionDTO) toEntity() entities.TemplateBOMPosition {
 	position := entities.TemplateBOMPosition{
-		ProductID: p.ParentID, MaterialID: p.MaterialID, MaterialAmount: p.MaterialAmount, Base: bool(p.Base),
+		ProductID: p.ParentID, MaterialID: p.MaterialID, MaterialAmount: p.MaterialAmount, AmountParameterID: p.AmountParameterID, Base: bool(p.Base),
 	}
 	if p.Groups != nil {
 		position.Groups = make([]entities.BOMConjunction, 0, len(p.Groups))

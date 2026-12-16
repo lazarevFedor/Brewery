@@ -1,3 +1,4 @@
+import { parameterLabel } from "./parameter-labels";
 import React, { useState } from "react";
 import { api, Btn, Load, useData, options, useApp } from "./ui";
 
@@ -77,10 +78,18 @@ function Rule({ rule, change, remove, config }) {
 function Builder({ original, path, config, products, id }) {
   const [rows, set] = useState(() =>
     original.map(
-      ({ parent_product_id, material_id, material_amount, base, groups }) => ({
+      ({
         parent_product_id,
         material_id,
         material_amount,
+        amount_parameter_id,
+        base,
+        groups,
+      }) => ({
+        parent_product_id,
+        material_id,
+        material_amount,
+        amount_parameter_id,
         base,
         groups: groups || [],
       }),
@@ -153,22 +162,45 @@ function Builder({ original, path, config, products, id }) {
                 />
               </label>
               <label>
-                Расход на единицу
-                <input
-                  type="number"
-                  step=".001"
-                  min=".001"
-                  required
-                  value={row.material_amount}
+                Источник расхода
+                <select
+                  value={row.amount_parameter_id || ""}
                   onChange={(e) =>
-                    patch(
-                      (x) =>
-                        (x.material_amount =
-                          e.target.value === "" ? "" : +e.target.value),
-                    )
+                    patch((x) => {
+                      x.amount_parameter_id =
+                        Number(e.target.value) || undefined;
+                      if (x.amount_parameter_id && !(x.material_amount > 0))
+                        x.material_amount = 1;
+                    })
                   }
-                />
+                >
+                  <option value="">Фиксированная норма</option>
+                  {(config.range_parameters || []).map(({ parameter }) => (
+                    <option key={parameter.id} value={parameter.id}>
+                      {parameterLabel(parameter.field_name)} · {parameter.unit}
+                    </option>
+                  ))}
+                </select>
               </label>
+              {!row.amount_parameter_id && (
+                <label>
+                  Расход на единицу
+                  <input
+                    type="number"
+                    step=".001"
+                    min=".001"
+                    required
+                    value={row.material_amount}
+                    onChange={(e) =>
+                      patch(
+                        (x) =>
+                          (x.material_amount =
+                            e.target.value === "" ? "" : +e.target.value),
+                      )
+                    }
+                  />
+                </label>
+              )}
               <label className="check">
                 <input
                   type="checkbox"

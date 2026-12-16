@@ -5860,6 +5860,12 @@
             "items": {
               "$ref": "#/components/schemas/BOMConjunction"
             }
+          },
+          "amount_parameter_id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "Числовой параметр варианта в единицах компонента. При отсутствии положительного значения позиция исключается."
           }
         }
       },

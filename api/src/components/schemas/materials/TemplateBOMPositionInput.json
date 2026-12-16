@@ -1,6 +1,11 @@
 {
   "type": "object",
-  "required": ["parent_product_id", "material_id", "material_amount", "groups"],
+  "required": [
+    "parent_product_id",
+    "material_id",
+    "material_amount",
+    "groups"
+  ],
   "properties": {
     "parent_product_id": {
       "type": "integer",
@@ -31,7 +36,15 @@
     "groups": {
       "type": "array",
       "description": "Группы объединяются через ИЛИ. Все группы одной позиции должны использовать один и тот же набор параметров, определяемых по типу и ID. Пустой массив означает безусловное включение позиции.",
-      "items": { "$ref": "#/components/schemas/BOMConjunction" }
+      "items": {
+        "$ref": "#/components/schemas/BOMConjunction"
+      }
+    },
+    "amount_parameter_id": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 1,
+      "description": "Числовой параметр варианта в единицах компонента. При отсутствии положительного значения позиция исключается."
     }
   }
 }

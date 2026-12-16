@@ -2,13 +2,14 @@ package entities
 
 // TemplateBOMPosition is a template-specific occurrence of a component in an assembly.
 type TemplateBOMPosition struct {
-	ID             int64
-	TemplateID     int64
-	ProductID      int64
-	MaterialID     int64
-	MaterialAmount float64
-	Base           bool
-	Groups         []BOMConjunction
+	ID                int64
+	TemplateID        int64
+	ProductID         int64
+	MaterialID        int64
+	MaterialAmount    float64
+	AmountParameterID *int64
+	Base              bool
+	Groups            []BOMConjunction
 }
 
 type BOMConjunction struct {

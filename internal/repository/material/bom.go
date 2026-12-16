@@ -29,7 +29,7 @@ func (repo *Repository) GetTemplateBOMPositions(ctx context.Context, templateID 
 
 func loadTemplateBOMPositions(ctx context.Context, tx pgx.Tx, templateID int64) ([]entities.TemplateBOMPosition, error) {
 	rows, err := tx.Query(ctx, `
-		SELECT p.id, p.parent_product_id, p.material_id, p.material_amount::double precision, p.base,
+		SELECT p.id, p.parent_product_id, p.material_id, p.material_amount::double precision, p.base, p.amount_parameter_id,
 		       bp.group_no, bp.operator, bp.range_parameter_id, bp.numeric_value::double precision,
 		       bp.enum_parameter_id, bp.enum_value_id
 		FROM template_bom_positions p
@@ -47,7 +47,7 @@ func loadTemplateBOMPositions(ctx context.Context, tx pgx.Tx, templateID int64) 
 		var groupNo *int
 		var operator *string
 		var operand entities.ParameterValue
-		if scanErr := rows.Scan(&position.ID, &position.ProductID, &position.MaterialID, &position.MaterialAmount, &position.Base,
+		if scanErr := rows.Scan(&position.ID, &position.ProductID, &position.MaterialID, &position.MaterialAmount, &position.Base, &position.AmountParameterID,
 			&groupNo, &operator, &operand.RangeParameterID, &operand.NumericValue, &operand.EnumParameterID, &operand.EnumValueID); scanErr != nil {
 			return nil, fmt.Errorf("scan template BOM position: %w", scanErr)
 		}
@@ -150,6 +150,9 @@ func validateBOMParameterAccess(ctx context.Context, tx pgx.Tx, templateID int64
 	}
 
 	for _, position := range positions {
+		if position.AmountParameterID != nil && !ranges[*position.AmountParameterID] {
+			return apperrors.Validation(fmt.Sprintf("amount parameter %d is unavailable for the template", *position.AmountParameterID), nil)
+		}
 		for _, group := range position.Groups {
 			for _, predicate := range group.Predicates {
 				v := predicate.Operand
@@ -167,10 +170,10 @@ func validateBOMParameterAccess(ctx context.Context, tx pgx.Tx, templateID int64
 
 func insertBOMPosition(ctx context.Context, tx pgx.Tx, position *entities.TemplateBOMPosition) error {
 	err := tx.QueryRow(ctx, `
-		INSERT INTO template_bom_positions (template_id, parent_product_id, material_id, material_amount, base)
-		VALUES ($1, $2, $3, $4::text::numeric, $5) RETURNING id`,
+		INSERT INTO template_bom_positions (template_id, parent_product_id, material_id, material_amount, base, amount_parameter_id)
+		VALUES ($1, $2, $3, $4::text::numeric, $5, $6) RETURNING id`,
 		position.TemplateID, position.ProductID, position.MaterialID,
-		strconv.FormatFloat(position.MaterialAmount, 'f', 3, 64), position.Base).Scan(&position.ID)
+		strconv.FormatFloat(position.MaterialAmount, 'f', 3, 64), position.Base, position.AmountParameterID).Scan(&position.ID)
 	if err != nil {
 		return bomWriteError("insert template BOM position", err)
 	}
