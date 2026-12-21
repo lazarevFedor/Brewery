@@ -16,12 +16,14 @@ import (
 
 // ConfigurationService предоставляет технологу исходные правила и библиотеку функций.
 type ConfigurationService interface {
+	ListConfigFunctions(ctx context.Context) ([]entities.ConfigFunction, error)
 	GetTemplateConstraints(ctx context.Context, templateID int64) (map[string]entities.ConstraintInput, error)
 	PutConfigFunction(ctx context.Context, code string, input entities.ConfigFunctionInput) (created bool, err error)
 }
 
 // ConfigurationHandlers объединяет защищённые операции конфигурирования.
 type ConfigurationHandlers interface {
+	ListConfigFunctions(c *gin.Context)
 	GetTemplateConstraints(c *gin.Context)
 	PutConfigFunction(c *gin.Context)
 }
@@ -54,6 +56,24 @@ func (h *configurationHandlers) GetTemplateConstraints(c *gin.Context) {
 		rules = map[string]entities.ConstraintInput{}
 	}
 	c.JSON(http.StatusOK, gin.H{"constraints": rules})
+}
+
+// ListConfigFunctions exposes source definitions without compiled expressions.
+func (h *configurationHandlers) ListConfigFunctions(c *gin.Context) {
+	log, ok := getLogger(c)
+	if !ok {
+		return
+	}
+	rows, err := h.uc.ListConfigFunctions(c.Request.Context())
+	if err != nil {
+		handleError(c, log, "failed to list config functions", err)
+		return
+	}
+	result := make([]gin.H, 0, len(rows))
+	for _, row := range rows {
+		result = append(result, gin.H{"code": row.Code, "arguments": row.Arguments, "result_type": row.ResultType, "body": row.BodySource})
+	}
+	c.JSON(http.StatusOK, result)
 }
 
 type configFunctionRequest struct {

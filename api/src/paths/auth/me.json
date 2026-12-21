@@ -1,0 +1,46 @@
+{
+  "get": {
+    "tags": [
+      "Auth"
+    ],
+    "summary": "Текущая учётная запись",
+    "security": [
+      {
+        "bearerAuth": []
+      }
+    ],
+    "operationId": "getProfile",
+    "responses": {
+      "401": {
+        "$ref": "#/components/responses/401_unauthorized"
+      },
+      "200": {
+        "description": "Профиль",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "username": {
+                  "type": "string"
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "admin",
+                    "user"
+                  ]
+                },
+                "customer_id": {
+                  "type": "integer",
+                  "format": "int64",
+                  "description": "0 для администратора"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -3,7 +3,7 @@
     "tags": [
       "Auth"
     ],
-    "summary": "login admin",
+    "summary": "Вход пользователя или администратора",
     "operationId": "AuthAdmin",
     "requestBody": {
       "required": true,
@@ -23,8 +23,20 @@
             "schema": {
               "type": "object",
               "properties": {
-                "status": {
-                  "type": "integer"
+                "username": {
+                  "type": "string"
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "admin",
+                    "user"
+                  ]
+                },
+                "customer_id": {
+                  "type": "integer",
+                  "format": "int64",
+                  "description": "0 для администратора"
                 },
                 "token": {
                   "type": "string"

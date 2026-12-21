@@ -32,6 +32,15 @@
       "multipleOf": 0.01,
       "description": "Цена изделия",
       "example": 100.5
+    },
+    "description": {
+      "type": "string",
+      "description": "Описание товара, вкусовые особенности и рекомендации по подаче."
+    },
+    "is_archived": {
+      "type": "boolean",
+      "default": false,
+      "description": "Снят с продажи, сохраняется в старых заказах."
     }
   }
 }

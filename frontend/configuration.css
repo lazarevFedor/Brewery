@@ -1,0 +1,84 @@
+.function-argument {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+  margin: 12px 0;
+  flex-wrap: wrap;
+}
+.function-argument label {
+  flex: 1;
+  min-width: 130px;
+}
+.config-help {
+  margin: 16px 0;
+  padding: 14px;
+  background: #f0f3e9;
+  border-radius: 12px;
+}
+.config-help summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.rule-card {
+  border-bottom: 1px solid #ddd;
+  padding: 14px 0;
+}
+.rule-card code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.record-links {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 14px 0;
+}
+
+.function-library {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 20px;
+}
+.function-card {
+  border: 1px solid #dfe4d8;
+  border-radius: 14px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  background: #fbfcf7;
+}
+.function-card .row {
+  flex-wrap: wrap;
+}
+.function-card h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 20px;
+}
+.function-card p {
+  font-size: 13px;
+  margin: 0;
+  color: #576555;
+  overflow-wrap: anywhere;
+}
+.function-card code {
+  display: block;
+  padding: 12px;
+  background: #edf1e5;
+  border-radius: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.function-card .tools {
+  margin-top: auto;
+  padding-top: 4px;
+}
+@media (max-width: 1000px) {
+  .function-library {
+    grid-template-columns: 1fr;
+  }
+}

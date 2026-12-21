@@ -19,4 +19,9 @@ type MaterialProduct struct {
 	Product
 
 	Materials []MaterialProduct
+
+	// Specification amounts keep the precision of PostgreSQL's numeric values
+	// across the full supported range of the new endpoints.
+	AmountPerParent float64
+	TotalAmount     float64
 }

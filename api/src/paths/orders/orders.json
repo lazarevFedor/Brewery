@@ -45,15 +45,24 @@
       },
       "501": {
         "$ref": "#/components/responses/501_not_implemented"
+      },
+      "401": {
+        "$ref": "#/components/responses/401_unauthorized"
       }
-    }
+    },
+    "security": [
+      {
+        "bearerAuth": []
+      }
+    ],
+    "description": "Покупатель имеет доступ только к своим заказам. Администратор видит все заказы. "
   },
   "post": {
     "tags": [
       "Orders"
     ],
     "summary": "Create a new order",
-    "description": "Создаёт новый заказ для указанного покупателя. Номер (number) назначается сервером.",
+    "description": "Покупатель имеет доступ только к своим заказам. Администратор видит все заказы. Создаёт новый заказ для указанного покупателя. Номер (number) назначается сервером.",
     "operationId": "createOrder",
     "requestBody": {
       "required": true,
@@ -87,7 +96,18 @@
       },
       "501": {
         "$ref": "#/components/responses/501_not_implemented"
+      },
+      "401": {
+        "$ref": "#/components/responses/401_unauthorized"
+      },
+      "403": {
+        "description": "Недостаточно прав"
       }
-    }
+    },
+    "security": [
+      {
+        "bearerAuth": []
+      }
+    ]
   }
 }

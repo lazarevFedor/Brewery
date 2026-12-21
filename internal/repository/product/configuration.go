@@ -156,7 +156,7 @@ func loadConfiguration(ctx context.Context, db queries.DBTX, products []entities
 		byID[products[i].ID] = &products[i]
 	}
 
-	rows, err := db.Query(ctx, "SELECT id, kind, template_id FROM products WHERE id = ANY($1)", ids)
+	rows, err := db.Query(ctx, "SELECT id, kind, template_id,description,is_archived FROM products WHERE id = ANY($1)", ids)
 	if err != nil {
 		return fmt.Errorf("query product kinds: %w", err)
 	}
@@ -164,13 +164,17 @@ func loadConfiguration(ctx context.Context, db queries.DBTX, products []entities
 		var id int64
 		var kind string
 		var templateID *int64
-		if err = rows.Scan(&id, &kind, &templateID); err != nil {
+		var archived bool
+		var description string
+		if err = rows.Scan(&id, &kind, &templateID, &description, &archived); err != nil {
 			rows.Close()
 			return fmt.Errorf("scan product kind: %w", err)
 		}
 		if p := byID[id]; p != nil {
 			p.Kind = entities.ProductKind(kind)
 			p.TemplateID = templateID
+			p.Description = description
+			p.Archived = archived
 			p.ConfigurableParameters = map[string]entities.ConfigurableParameterSpec{}
 		}
 	}

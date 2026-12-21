@@ -1,0 +1,18 @@
+{
+  "allOf": [
+    { "$ref": "#/components/schemas/TemplateBOMPositionInput" },
+    {
+      "type": "object",
+      "required": ["id", "template_id", "base"],
+      "properties": {
+        "id": { "type": "integer", "format": "int64", "minimum": 1 },
+        "template_id": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1,
+          "description": "Идентификатор шаблона, которому принадлежит позиция."
+        }
+      }
+    }
+  ]
+}

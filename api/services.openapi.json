@@ -13,7 +13,7 @@
   "tags": [
     {
       "name": "Auth",
-      "description": "Авторизация для действий Админа"
+      "description": "Регистрация и вход пользователей и администратора"
     },
     {
       "name": "Classes",
@@ -74,7 +74,7 @@
         "tags": [
           "Auth"
         ],
-        "summary": "login admin",
+        "summary": "Вход пользователя или администратора",
         "operationId": "AuthAdmin",
         "requestBody": {
           "required": true,
@@ -94,8 +94,20 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "status": {
-                      "type": "integer"
+                    "username": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "admin",
+                        "user"
+                      ]
+                    },
+                    "customer_id": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "0 для администратора"
                     },
                     "token": {
                       "type": "string"
@@ -1536,6 +1548,349 @@
         }
       }
     },
+    "/products/{template_id}/bom-positions": {
+      "parameters": [
+        {
+          "name": "template_id",
+          "in": "path",
+          "required": true,
+          "description": "Идентификатор изделия с типом template.",
+          "schema": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "example": 7
+        }
+      ],
+      "get": {
+        "tags": [
+          "Materials"
+        ],
+        "operationId": "getTemplateBOMPositions",
+        "summary": "Get template BOM positions",
+        "description": "Возвращает позиции шаблона с количеством на единицу родителя и группами условий для редактирования технологом.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/TemplateBOMPositions"
+          },
+          "400": {
+            "$ref": "#/components/responses/400_bad_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_not_found"
+          },
+          "422": {
+            "$ref": "#/components/responses/422_validation_error"
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Materials"
+        ],
+        "operationId": "replaceTemplateBOMPositions",
+        "summary": "Replace template BOM positions",
+        "description": "Заменяет весь набор позиций шаблона в одной транзакции. Проверяет тип изделия, компоненты, количества, доступность параметров, допустимость значений и отсутствие циклов в составе. Для каждой позиции проверяет, что все группы используют одинаковый набор параметров. Пустой массив снимает все переопределения шаблона.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TemplateBOMPositionInput"
+                }
+              },
+              "examples": {
+                "seasonal_ale": {
+                  "summary": "Заменить состав для сезонного эля",
+                  "value": [
+                    {
+                      "parent_product_id": 7,
+                      "material_id": 17,
+                      "material_amount": 2,
+                      "base": false,
+                      "groups": [
+                        {
+                          "predicates": [
+                            {
+                              "operator": "=",
+                              "range_parameter_id": 31,
+                              "numeric_value": 250
+                            },
+                            {
+                              "operator": "=",
+                              "enum_parameter_id": 12,
+                              "enum_value_id": 51
+                            }
+                          ]
+                        },
+                        {
+                          "predicates": [
+                            {
+                              "operator": "=",
+                              "range_parameter_id": 31,
+                              "numeric_value": 300
+                            },
+                            {
+                              "operator": "=",
+                              "enum_parameter_id": 12,
+                              "enum_value_id": 52
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "parent_product_id": 7,
+                      "material_id": 83,
+                      "material_amount": 10,
+                      "base": false,
+                      "groups": []
+                    }
+                  ]
+                },
+                "clear": {
+                  "summary": "Удалить все переопределения шаблона",
+                  "value": []
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/TemplateBOMPositions"
+          },
+          "400": {
+            "$ref": "#/components/responses/400_bad_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_not_found"
+          },
+          "422": {
+            "description": "Ошибка проверки шаблона или его позиций. Например, группы одной позиции используют разные наборы параметров.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": "VALIDATION_ERROR",
+                  "message": "All condition groups of a BOM position must use the same set of parameters"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          }
+        }
+      }
+    },
+    "/products/{variant_id}/specification": {
+      "get": {
+        "tags": [
+          "Materials"
+        ],
+        "operationId": "getVariantSpecification",
+        "summary": "Get product variant specification",
+        "description": "Рассчитывает дерево состава и сводные нормы по сохранённым параметрам варианта и текущему составу его шаблона. На каждом уровне позиции шаблона переопределяют обычную строку для той же пары «родитель и компонент» или добавляют новую пару. Каждая позиция включается один раз, если у неё нет условий или истинна хотя бы одна группа условий. При отсутствии значения параметра в варианте сравнение считается ложным для любого оператора, включая <>. Если все позиции для пары исключены, ветвь удаляется из дерева. После правки состава или правил шаблона результат для сохранённого варианта может измениться.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "variant_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор изделия с типом variant. При добавлении шаблона в заказ POST /orders/{id}/items возвращает этот идентификатор в product.id.",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            },
+            "example": 42
+          },
+          {
+            "name": "quantity",
+            "in": "query",
+            "description": "Конечное положительное количество изделий для расчёта сводных норм. Количество на единицу родителя в дереве от него не зависит.",
+            "schema": {
+              "type": "number",
+              "format": "double",
+              "minimum": 0,
+              "exclusiveMinimum": true,
+              "default": 1
+            },
+            "example": 2
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Дерево состава варианта и сводные нормы конечных материалов.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VariantSpecification"
+                },
+                "examples": {
+                  "two_batches": {
+                    "summary": "Две варки сезонного эля",
+                    "description": "В варианте 42 выполнено условие включения двух порций хмелевой смеси. На одну варку требуется 2 × 30 + 10 = 70 г Cascade. При quantity=2 сводная норма составляет 140 г.",
+                    "value": {
+                      "tree": [
+                        {
+                          "material": {
+                            "id": 17,
+                            "name": "Хмелевая смесь",
+                            "kind": "simple",
+                            "units": "порция",
+                            "price": 0,
+                            "is_purchased": false,
+                            "is_final_product": false
+                          },
+                          "material_amount": 2,
+                          "base": false,
+                          "materials": [
+                            {
+                              "material": {
+                                "id": 83,
+                                "name": "Хмель Cascade",
+                                "kind": "simple",
+                                "units": "г",
+                                "price": 0.5,
+                                "is_purchased": true,
+                                "is_final_product": false
+                              },
+                              "material_amount": 30,
+                              "base": false,
+                              "materials": []
+                            }
+                          ]
+                        },
+                        {
+                          "material": {
+                            "id": 83,
+                            "name": "Хмель Cascade",
+                            "kind": "simple",
+                            "units": "г",
+                            "price": 0.5,
+                            "is_purchased": true,
+                            "is_final_product": false
+                          },
+                          "material_amount": 10,
+                          "base": false,
+                          "materials": []
+                        }
+                      ],
+                      "material_norms": [
+                        {
+                          "material": {
+                            "id": 83,
+                            "name": "Хмель Cascade",
+                            "kind": "simple",
+                            "units": "г",
+                            "price": 0.5,
+                            "is_purchased": true,
+                            "is_final_product": false
+                          },
+                          "total_amount": 140,
+                          "total_cost": 70,
+                          "base": false
+                        }
+                      ]
+                    }
+                  },
+                  "empty_subassembly": {
+                    "summary": "Две варки с пустой веткой смеси",
+                    "description": "В варианте 43 смесь включена, а условия всех её дочерних позиций ложны. При quantity=2 свод включает 20 г Cascade, который вносят напрямую по 10 г на варку.",
+                    "value": {
+                      "tree": [
+                        {
+                          "material": {
+                            "id": 17,
+                            "name": "Хмелевая смесь",
+                            "kind": "simple",
+                            "units": "порция",
+                            "price": 0,
+                            "is_purchased": false,
+                            "is_final_product": false
+                          },
+                          "material_amount": 2,
+                          "base": false,
+                          "materials": []
+                        },
+                        {
+                          "material": {
+                            "id": 83,
+                            "name": "Хмель Cascade",
+                            "kind": "simple",
+                            "units": "г",
+                            "price": 0.5,
+                            "is_purchased": true,
+                            "is_final_product": false
+                          },
+                          "material_amount": 10,
+                          "base": false,
+                          "materials": []
+                        }
+                      ],
+                      "material_norms": [
+                        {
+                          "material": {
+                            "id": 83,
+                            "name": "Хмель Cascade",
+                            "kind": "simple",
+                            "units": "г",
+                            "price": 0.5,
+                            "is_purchased": true,
+                            "is_final_product": false
+                          },
+                          "total_amount": 20,
+                          "total_cost": 10,
+                          "base": false
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400_bad_request"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_not_found"
+          },
+          "422": {
+            "$ref": "#/components/responses/422_validation_error"
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          }
+        }
+      }
+    },
     "/materials/{material_id}/products": {
       "get": {
         "tags": [
@@ -2931,8 +3286,20 @@
           },
           "501": {
             "$ref": "#/components/responses/501_not_implemented"
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
+          },
+          "403": {
+            "description": "Недостаточно прав"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Только администратор. "
       },
       "post": {
         "tags": [
@@ -2969,8 +3336,20 @@
           },
           "501": {
             "$ref": "#/components/responses/501_not_implemented"
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
+          },
+          "403": {
+            "description": "Недостаточно прав"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Только администратор. "
       }
     },
     "/customers/{id}": {
@@ -3007,8 +3386,20 @@
           },
           "501": {
             "$ref": "#/components/responses/501_not_implemented"
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
+          },
+          "403": {
+            "description": "Недостаточно прав"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Только администратор. "
       },
       "patch": {
         "tags": [
@@ -3053,8 +3444,20 @@
           },
           "501": {
             "$ref": "#/components/responses/501_not_implemented"
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
+          },
+          "403": {
+            "description": "Недостаточно прав"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Только администратор. "
       },
       "delete": {
         "tags": [
@@ -3085,8 +3488,20 @@
           },
           "501": {
             "$ref": "#/components/responses/501_not_implemented"
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
+          },
+          "403": {
+            "description": "Недостаточно прав"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Только администратор. "
       }
     },
     "/orders": {
@@ -3136,15 +3551,24 @@
           },
           "501": {
             "$ref": "#/components/responses/501_not_implemented"
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Покупатель имеет доступ только к своим заказам. Администратор видит все заказы. "
       },
       "post": {
         "tags": [
           "Orders"
         ],
         "summary": "Create a new order",
-        "description": "Создаёт новый заказ для указанного покупателя. Номер (number) назначается сервером.",
+        "description": "Покупатель имеет доступ только к своим заказам. Администратор видит все заказы. Создаёт новый заказ для указанного покупателя. Номер (number) назначается сервером.",
         "operationId": "createOrder",
         "requestBody": {
           "required": true,
@@ -3178,8 +3602,19 @@
           },
           "501": {
             "$ref": "#/components/responses/501_not_implemented"
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
+          },
+          "403": {
+            "description": "Недостаточно прав"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/orders/{id}": {
@@ -3216,8 +3651,17 @@
           },
           "501": {
             "$ref": "#/components/responses/501_not_implemented"
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Покупатель имеет доступ только к своим заказам. Администратор видит все заказы. "
       },
       "patch": {
         "tags": [
@@ -3265,8 +3709,20 @@
           },
           "501": {
             "$ref": "#/components/responses/501_not_implemented"
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
+          },
+          "403": {
+            "description": "Недостаточно прав"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Покупатель имеет доступ только к своим заказам. Администратор видит все заказы. "
       },
       "delete": {
         "tags": [
@@ -3297,9 +3753,17 @@
           },
           "501": {
             "$ref": "#/components/responses/501_not_implemented"
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
           }
         },
-        "description": "Оформленный заказ (ordered_at не null) изменить нельзя: ответ 409."
+        "description": "Покупатель имеет доступ только к своим заказам. Администратор видит все заказы. Оформленный заказ (ordered_at не null) изменить нельзя: ответ 409.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/orders/{id}/place": {
@@ -3308,7 +3772,7 @@
           "Orders"
         ],
         "summary": "Place order",
-        "description": "Оформляет заказ («Заказать»): записывает время оформления ordered_at и итоговую стоимость total_price, посчитанную по позициям. После оформления заказ нельзя изменить или удалить, его позиции нельзя добавлять, менять и удалять (409). Пустой заказ оформить нельзя (422).",
+        "description": "Только администратор. Оформляет заказ («Заказать»): записывает время оформления ordered_at и итоговую стоимость total_price, посчитанную по позициям. После оформления заказ нельзя изменить или удалить, его позиции нельзя добавлять, менять и удалять (409). Пустой заказ оформить нельзя (422).",
         "operationId": "placeOrder",
         "parameters": [
           {
@@ -3343,8 +3807,19 @@
           },
           "501": {
             "$ref": "#/components/responses/501_not_implemented"
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
+          },
+          "403": {
+            "description": "Недостаточно прав"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/orders/{id}/items": {
@@ -3353,7 +3828,7 @@
           "Orders"
         ],
         "summary": "Add product to order",
-        "description": "Добавляет финальное изделие (is_final_product=true) в заказ. Если указано изделие с kind=simple, оно добавляется напрямую. Для шаблона (kind=template) сервер проверяет переданные parameters и вычисляет все правила шаблона на фиксированных и выбранных значениях. Если все правила выполнены, сервер создаёт вариант исполнения (kind=variant), рассчитывает unit_price и добавляет вариант в заказ в одной транзакции. Оформленный заказ (ordered_at не null) изменить нельзя: ответ 409.",
+        "description": "Покупатель имеет доступ только к своим заказам. Администратор видит все заказы. Добавляет финальное изделие (is_final_product=true) в заказ. Если указано изделие с kind=simple, оно добавляется напрямую. Для шаблона (kind=template) сервер проверяет переданные parameters и вычисляет все правила шаблона на фиксированных и выбранных значениях. Если все правила выполнены, сервер создаёт вариант исполнения (kind=variant), рассчитывает unit_price и добавляет вариант в заказ в одной транзакции. Оформленный заказ (ordered_at не null) изменить нельзя: ответ 409.",
         "operationId": "addOrderItem",
         "parameters": [
           {
@@ -3453,8 +3928,19 @@
           },
           "501": {
             "$ref": "#/components/responses/501_not_implemented"
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
+          },
+          "403": {
+            "description": "Недостаточно прав"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/orders/{id}/items/{item_id}": {
@@ -3507,9 +3993,20 @@
           },
           "501": {
             "$ref": "#/components/responses/501_not_implemented"
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
+          },
+          "403": {
+            "description": "Недостаточно прав"
           }
         },
-        "description": "Оформленный заказ (ordered_at не null) изменить нельзя: ответ 409."
+        "description": "Покупатель имеет доступ только к своим заказам. Администратор видит все заказы. Оформленный заказ (ordered_at не null) изменить нельзя: ответ 409.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       },
       "delete": {
         "tags": [
@@ -3543,9 +4040,165 @@
           },
           "501": {
             "$ref": "#/components/responses/501_not_implemented"
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
           }
         },
-        "description": "Оформленный заказ (ordered_at не null) изменить нельзя: ответ 409."
+        "description": "Покупатель имеет доступ только к своим заказам. Администратор видит все заказы. Оформленный заказ (ordered_at не null) изменить нельзя: ответ 409.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/me": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Текущая учётная запись",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "operationId": "getProfile",
+        "responses": {
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
+          },
+          "200": {
+            "description": "Профиль",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "username": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "admin",
+                        "user"
+                      ]
+                    },
+                    "customer_id": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "0 для администратора"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/register": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Зарегистрироваться как покупатель",
+        "operationId": "registerCustomer",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "username",
+                  "password"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "username": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password",
+                    "minLength": 8,
+                    "description": "До 72 байт"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Учётная запись создана"
+          },
+          "400": {
+            "description": "Ошибка регистрации"
+          },
+          "409": {
+            "description": "Логин занят"
+          }
+        }
+      }
+    },
+    "/config/functions": {
+      "get": {
+        "tags": [
+          "Configuration"
+        ],
+        "operationId": "listConfigFunctions",
+        "summary": "Получить библиотеку функций с исходными формулами",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Функции по коду",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/ConfigFunctionInput"
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "code"
+                        ],
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401_unauthorized"
+          },
+          "403": {
+            "description": "Доступно только администратору"
+          },
+          "500": {
+            "$ref": "#/components/responses/500_internal_server_error"
+          }
+        }
       }
     }
   },
@@ -3984,6 +4637,15 @@
             "multipleOf": 0.01,
             "description": "Цена изделия",
             "example": 100.5
+          },
+          "description": {
+            "type": "string",
+            "description": "Описание товара, вкусовые особенности и рекомендации по подаче."
+          },
+          "is_archived": {
+            "type": "boolean",
+            "default": false,
+            "description": "Снят с продажи, сохраняется в старых заказах."
           }
         }
       },
@@ -4707,14 +5369,11 @@
       },
       "OrderCreate": {
         "type": "object",
-        "required": [
-          "customer_id"
-        ],
         "properties": {
           "customer_id": {
             "type": "integer",
             "minimum": 1,
-            "description": "Идентификатор покупателя (customers.id)",
+            "description": "Обязателен для администратора. Для покупателя определяется из JWT.",
             "example": 1
           },
           "comment": {
@@ -5071,6 +5730,193 @@
             "type": "boolean",
             "example": false,
             "description": "Флаг Base материала."
+          }
+        }
+      },
+      "BOMPredicate": {
+        "description": "Сравнение сохранённого значения параметра варианта с числом или со значением перечисления. При отсутствии значения в варианте результат ложный для любого оператора, включая <>.",
+        "oneOf": [
+          {
+            "title": "Числовой предикат",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "operator",
+              "range_parameter_id",
+              "numeric_value"
+            ],
+            "properties": {
+              "operator": {
+                "type": "string",
+                "enum": [
+                  "=",
+                  "<>",
+                  "<",
+                  "<=",
+                  ">",
+                  ">="
+                ]
+              },
+              "range_parameter_id": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 1
+              },
+              "numeric_value": {
+                "type": "number",
+                "format": "double",
+                "minimum": -99999.999,
+                "maximum": 99999.999,
+                "multipleOf": 0.001
+              }
+            }
+          },
+          {
+            "title": "Предикат перечисления",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "operator",
+              "enum_parameter_id",
+              "enum_value_id"
+            ],
+            "properties": {
+              "operator": {
+                "type": "string",
+                "enum": [
+                  "=",
+                  "<>"
+                ]
+              },
+              "enum_parameter_id": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 1
+              },
+              "enum_value_id": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 1,
+                "description": "Идентификатор значения, принадлежащего указанному параметру перечисления."
+              }
+            }
+          }
+        ]
+      },
+      "BOMConjunction": {
+        "type": "object",
+        "required": [
+          "predicates"
+        ],
+        "properties": {
+          "predicates": {
+            "type": "array",
+            "minItems": 1,
+            "description": "Предикаты группы объединяются через И. В СДНФ каждая группа охватывает все параметры функции включения этой позиции.",
+            "items": {
+              "$ref": "#/components/schemas/BOMPredicate"
+            }
+          }
+        }
+      },
+      "TemplateBOMPositionInput": {
+        "type": "object",
+        "required": [
+          "parent_product_id",
+          "material_id",
+          "material_amount",
+          "groups"
+        ],
+        "properties": {
+          "parent_product_id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "Идентификатор родительской сборки. Для позиции верхнего уровня используется ID шаблона."
+          },
+          "material_id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "Идентификатор изделия, входящего в родительскую сборку."
+          },
+          "material_amount": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "maximum": 9999999.999,
+            "multipleOf": 0.001,
+            "description": "Количество материала на одну единицу родительской сборки."
+          },
+          "base": {
+            "type": "boolean",
+            "default": false,
+            "description": "Флаг Base материала."
+          },
+          "groups": {
+            "type": "array",
+            "description": "Группы объединяются через ИЛИ. Все группы одной позиции должны использовать один и тот же набор параметров, определяемых по типу и ID. Пустой массив означает безусловное включение позиции.",
+            "items": {
+              "$ref": "#/components/schemas/BOMConjunction"
+            }
+          },
+          "amount_parameter_id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "Числовой параметр варианта в единицах компонента. При отсутствии положительного значения позиция исключается."
+          }
+        }
+      },
+      "TemplateBOMPosition": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/TemplateBOMPositionInput"
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "template_id",
+              "base"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 1
+              },
+              "template_id": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 1,
+                "description": "Идентификатор шаблона, которому принадлежит позиция."
+              }
+            }
+          }
+        ]
+      },
+      "VariantSpecification": {
+        "type": "object",
+        "required": [
+          "tree",
+          "material_norms"
+        ],
+        "properties": {
+          "tree": {
+            "type": "array",
+            "description": "Дерево включённых компонентов. Количество в каждом узле задано на одну единицу его родителя. Включённая сборка остаётся в дереве с пустым массивом materials, если все её дочерние позиции исключены по условиям.",
+            "items": {
+              "$ref": "#/components/schemas/MaterialTreeNode"
+            }
+          },
+          "material_norms": {
+            "type": "array",
+            "description": "Сводные нормы конечных материалов на запрошенное количество изделий. Конечный материал определяется по отсутствию дочерних позиций после подстановки позиций шаблона и до проверки условий. Пустая после фильтрации ветвь сборки даёт нулевой расход. Количества перемножаются вдоль каждого пути, а расход одного материала суммируется по всем путям.",
+            "items": {
+              "$ref": "#/components/schemas/MaterialNorm"
+            }
           }
         }
       },
@@ -5984,6 +6830,77 @@
       }
     },
     "responses": {
+      "TemplateBOMPositions": {
+        "description": "Сохранённые позиции спецификации шаблона.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/TemplateBOMPosition"
+              }
+            },
+            "examples": {
+              "seasonal_ale": {
+                "summary": "Условная хмелевая смесь и безусловное внесение Cascade",
+                "value": [
+                  {
+                    "id": 101,
+                    "template_id": 7,
+                    "parent_product_id": 7,
+                    "material_id": 17,
+                    "material_amount": 2,
+                    "base": false,
+                    "groups": [
+                      {
+                        "predicates": [
+                          {
+                            "operator": "=",
+                            "range_parameter_id": 31,
+                            "numeric_value": 250
+                          },
+                          {
+                            "operator": "=",
+                            "enum_parameter_id": 12,
+                            "enum_value_id": 51
+                          }
+                        ]
+                      },
+                      {
+                        "predicates": [
+                          {
+                            "operator": "=",
+                            "range_parameter_id": 31,
+                            "numeric_value": 300
+                          },
+                          {
+                            "operator": "=",
+                            "enum_parameter_id": 12,
+                            "enum_value_id": 52
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": 102,
+                    "template_id": 7,
+                    "parent_product_id": 7,
+                    "material_id": 83,
+                    "material_amount": 10,
+                    "base": false,
+                    "groups": []
+                  }
+                ]
+              },
+              "empty": {
+                "summary": "У шаблона нет переопределений обычного состава",
+                "value": []
+              }
+            }
+          }
+        }
+      },
       "401_unauthorized": {
         "description": "Токен доступа отсутствует или недействителен.",
         "content": {

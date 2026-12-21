@@ -1,0 +1,103 @@
+@startuml
+skinparam dpi 220
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 20
+skinparam defaultFontStyle bold
+skinparam ArrowThickness 2
+skinparam nodesep 40
+skinparam ranksep 60
+skinparam usecase {
+  BackgroundColor #F7F7F7
+  BorderColor #333333
+  BorderThickness 2
+  ArrowColor #222222
+  ArrowFontSize 16
+  ArrowFontStyle bold
+}
+skinparam actor {
+  BorderColor #222222
+  FontSize 22
+  FontStyle bold
+}
+skinparam rectangle {
+  BorderColor #333333
+  BorderThickness 2
+  FontSize 22
+}
+left to right direction
+
+actor "Технолог\n(админ)" as Tech
+actor "Менеджер" as Manager
+
+rectangle "Brewery" {
+
+  rectangle "Настройка каталога" {
+    usecase "Войти в систему" as UC_Login
+    usecase "Задать параметры\nи их цены" as UC_Params
+    usecase "Управлять классами\nизделий" as UC_Classes
+    usecase "Создать шаблон\nизделия" as UC_Template
+    usecase "Задать правила\nшаблона" as UC_Rules
+    usecase "Управлять библиотекой\nфункций" as UC_Funcs
+
+    usecase "Задать конфигурируемые\nпараметры" as UC_Config
+    usecase "Проверить формулу\nправила" as UC_Compile
+  }
+
+  rectangle "Заказы" {
+    usecase "Вести заказчиков" as UC_Customers
+    usecase "Создать заказ" as UC_Order
+    usecase "Изменить заказ\n(номер, заказчик,\nкомментарий)" as UC_EditOrder
+    usecase "Просмотреть заказ\nи стоимость" as UC_ViewOrder
+    usecase "Посмотреть конфигурацию\nшаблона" as UC_ViewConfig
+    usecase "Добавить позицию\nв заказ" as UC_AddItem
+    usecase "Изменить количество\nв позиции" as UC_EditQty
+    usecase "Удалить позицию" as UC_DelItem
+    usecase "Оформить заказ\n(зафиксировать\nстоимость)" as UC_Place
+
+    usecase "Задать параметры\nварианта" as UC_VariantParams
+    usecase "Проверить правила\nконфигурации" as UC_Check
+    usecase "Рассчитать цену\nварианта" as UC_Price
+    usecase "Создать вариант\nизделия" as UC_Variant
+    usecase "Удалить неиспользуемый\nвариант" as UC_DelVariant
+  }
+}
+
+' Технолог: все связи идут слева направо
+Tech --> UC_Login
+Tech --> UC_Params
+Tech --> UC_Classes
+Tech --> UC_Template
+Tech --> UC_Rules
+Tech --> UC_Funcs
+
+UC_Template ..> UC_Config : <<include>>
+UC_Rules ..> UC_Compile : <<include>>
+UC_Funcs ..> UC_Compile : <<include>>
+
+' Менеджер: тоже слева, его блок располагается под блоком технолога
+Manager --> UC_Customers
+Manager --> UC_Order
+Manager --> UC_EditOrder
+Manager --> UC_ViewOrder
+Manager --> UC_ViewConfig
+Manager --> UC_AddItem
+Manager --> UC_EditQty
+Manager --> UC_DelItem
+Manager --> UC_Place
+
+UC_DelItem ..> UC_DelVariant : <<include>>
+
+' Параметры варианта задаются, только если в заказ добавляют шаблон.
+' «extend» направлен к «Добавить позицию», но сам вариант стоит правее:
+' скрытая связь задаёт место, norank не даёт стрелке менять раскладку
+UC_AddItem -[hidden]-> UC_VariantParams
+UC_VariantParams .[norank].> UC_AddItem : <<extend>>\n[выбран шаблон]
+
+UC_VariantParams ..> UC_Check : <<include>>
+UC_VariantParams ..> UC_Price : <<include>>
+UC_VariantParams ..> UC_Variant : <<include>>
+
+' Блок технолога над блоком менеджера
+Tech -[hidden]right- Manager
+@enduml

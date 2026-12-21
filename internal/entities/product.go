@@ -41,6 +41,8 @@ type ConfigurableParameterSpec struct {
 // Product представляет собой структуру, описывающую изделие.
 type Product struct {
 	ID                     int64                                `json:"id" info:"ID записи в базе данных"`
+	Archived               bool                                 `json:"is_archived"`
+	Description            string                               `json:"description"`
 	Name                   string                               `json:"name" info:"Название изделия"`
 	Kind                   ProductKind                          `json:"kind,omitempty" info:"Тип изделия (simple, template, variant)"`
 	TemplateID             *int64                               `json:"template_id,omitempty" info:"ID шаблона изделия"`

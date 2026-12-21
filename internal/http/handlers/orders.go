@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"Brewery/internal/access"
 	"Brewery/internal/apperrors"
 	"Brewery/internal/entities"
 	"context"
@@ -169,6 +170,13 @@ func (h *orderHandlers) CreateOrder(c *gin.Context) {
 	if !bindJSON(c, &req) {
 		return
 	}
+	if owner := access.CustomerID(c.Request.Context()); owner != 0 {
+		if req.CustomerID != 0 && req.CustomerID != owner {
+			writeError(c, 403, "FORBIDDEN", "Нельзя создать заказ для другого клиента")
+			return
+		}
+		req.CustomerID = owner
+	}
 	if req.CustomerID <= 0 {
 		writeError(c, http.StatusBadRequest, apperrors.CodeValidation, "customer_id must be positive")
 		return
@@ -288,6 +296,10 @@ func (h *orderHandlers) UpdateOrder(c *gin.Context) {
 		return
 	}
 
+	if _, ok := updates["customer_id"]; ok && access.CustomerID(c.Request.Context()) != 0 {
+		writeError(c, 403, "FORBIDDEN", "Изменить заказчика может только администратор")
+		return
+	}
 	if msg := validateOrderPatchUpdates(updates); msg != "" {
 		writeError(c, http.StatusBadRequest, apperrors.CodeValidation, msg)
 		return

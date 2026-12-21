@@ -55,6 +55,8 @@ type ProductHandlers interface {
 // productResponse - представление изделия в API (схема Product в swagger).
 type productResponse struct {
 	ID                     int64                                         `json:"id"`
+	Archived               bool                                          `json:"is_archived"`
+	Description            string                                        `json:"description"`
 	Name                   string                                        `json:"name"`
 	Kind                   entities.ProductKind                          `json:"kind"`
 	TemplateID             *int64                                        `json:"template_id,omitempty"`
@@ -76,6 +78,8 @@ type classBase struct {
 
 // productCreateRequest - тело запроса на создание изделия (схема ProductCreate в swagger).
 type productCreateRequest struct {
+	Archived               bool                                          `json:"is_archived"`
+	Description            string                                        `json:"description"`
 	Name                   string                                        `json:"name"`
 	Kind                   entities.ProductKind                          `json:"kind"`
 	TemplateID             *int64                                        `json:"template_id"`
@@ -99,7 +103,7 @@ func (r productCreateRequest) toEntity() entities.Product {
 	}
 
 	product := entities.Product{
-		Name:                   r.Name,
+		Name: r.Name, Description: r.Description, Archived: r.Archived,
 		Kind:                   kind,
 		TemplateID:             r.TemplateID,
 		ProdClass:              entities.Class{ID: r.ClassID},
@@ -133,8 +137,8 @@ func newProductResponse(p entities.Product) productResponse {
 	}
 
 	resp := productResponse{
-		ID:                     p.ID,
-		Name:                   p.Name,
+		ID:   p.ID,
+		Name: p.Name, Description: p.Description, Archived: p.Archived,
 		Kind:                   kind,
 		TemplateID:             p.TemplateID,
 		Class:                  newClassShortFromClass(p.ProdClass),

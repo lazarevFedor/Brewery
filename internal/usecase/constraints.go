@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -69,6 +70,23 @@ type ConstraintsService struct {
 // NewConstraintsService создаёт сервис ограничений.
 func NewConstraintsService(repo ConstraintsRepository) *ConstraintsService {
 	return &ConstraintsService{repo: repo}
+}
+
+// ListConfigFunctions returns source definitions for the administrator's library.
+func (s *ConstraintsService) ListConfigFunctions(ctx context.Context) ([]entities.ConfigFunction, error) {
+	if s.repo == nil {
+		return nil, apperrors.NotImplemented()
+	}
+	rows, err := s.repo.ListConfigFunctions(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list config functions: %w", err)
+	}
+	result := make([]entities.ConfigFunction, 0, len(rows))
+	for _, row := range rows {
+		result = append(result, row)
+	}
+	slices.SortFunc(result, func(a, b entities.ConfigFunction) int { return strings.Compare(a.Code, b.Code) })
+	return result, nil
 }
 
 // GetTemplateConstraints возвращает исходные правила по кодам для редактирования.

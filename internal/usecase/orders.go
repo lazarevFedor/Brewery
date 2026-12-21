@@ -254,6 +254,9 @@ func (s *OrderService) AddOrderItem(ctx context.Context, orderID, productID int6
 	if product == nil {
 		return nil, apperrors.NotFound("product not found", nil)
 	}
+	if product.Archived {
+		return nil, apperrors.Validation("product is archived", nil)
+	}
 	if !product.IsFinalProduct {
 		return nil, apperrors.Validation("only final products can be added to orders", nil)
 	}

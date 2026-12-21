@@ -6,7 +6,7 @@ import (
 	sq "github.com/Masterminds/squirrel"
 )
 
-const enumValuesTable = "parameter_values"
+const enumValuesTable = "enum_values"
 
 // InsertEnumValue возвращает запрос на вставку значения перечисления.
 func InsertEnumValue(enumValue entities.ParameterValueRow) sq.InsertBuilder {

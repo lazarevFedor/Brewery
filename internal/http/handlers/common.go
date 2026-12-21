@@ -5,6 +5,7 @@ type Handlers struct {
 	ClassHandler           ClassHandlers
 	ProductHandler         ProductHandlers
 	MaterialHandler        MaterialHandlers
+	BOMHandler             *BOMHandlers
 	HistoryHandler         HistoryHandlers
 	EnumParametersHandler  EnumParametersHandlers
 	EnumValuesHandler      EnumValuesHandlers

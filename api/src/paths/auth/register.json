@@ -1,0 +1,49 @@
+{
+  "post": {
+    "tags": [
+      "Auth"
+    ],
+    "summary": "Зарегистрироваться как покупатель",
+    "operationId": "registerCustomer",
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": [
+              "name",
+              "username",
+              "password"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "username": {
+                "type": "string"
+              },
+              "password": {
+                "type": "string",
+                "format": "password",
+                "minLength": 8,
+                "description": "До 72 байт"
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "201": {
+        "description": "Учётная запись создана"
+      },
+      "400": {
+        "description": "Ошибка регистрации"
+      },
+      "409": {
+        "description": "Логин занят"
+      }
+    }
+  }
+}
